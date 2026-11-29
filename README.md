@@ -11,6 +11,23 @@ Add `https://github.com/Uncommon/Rundown.git` as a package dependency in Xcode o
 - For Swift Testing, add `RundownSwiftTesting`.
 - For XCTest, add `Rundown`.
 
+In `Package.swift`, add this entry to the package's `dependencies` array:
+
+```swift
+.package(url: "https://github.com/Uncommon/Rundown.git", branch: "main")
+```
+
+Then add the product to your existing test target's `dependencies`. For example, a Swift Testing target would include:
+
+```swift
+.testTarget(name: "MyTests",
+            dependencies: [
+              .product(name: "RundownSwiftTesting", package: "Rundown")
+            ])
+```
+
+Use your test target's name in place of `MyTests` and keep its other dependencies. For XCTest, use `.product(name: "Rundown", package: "Rundown")` instead.
+
 ### In Swift Testing
 
 Conform your test type to `SwiftTestingSuite` and call `try spec` inside a regular `@Test` function. Add `@Suite(.rundownPaths)` to include the full example path on failed assertions.
