@@ -2,11 +2,13 @@
 
 Rundown helps you organize Swift tests by behavior. Using an RSpec-style DSL, you can give a feature a name, group examples by the conditions they run under, and share setup steps in a logical hierarchy. Rundown is compatible with both [Swift Testing](#in-swift-testing) and [XCTest](#in-xctest), using the native assertions from each.
 
+Version 0.1.0 is an initial preview. The public API may change in future minor releases before 1.0.
+
 ## Get started
 
 Rundown requires Swift 6.2 or later and Xcode 26 or later. The package targets macOS 15, iOS 17, tvOS 17, watchOS 10, and Mac Catalyst 17 or later.
 
-Add `https://github.com/Uncommon/Rundown.git` as a package dependency in Xcode or in your `Package.swift`. Use the `main` branch to get the current version. Then add the product for your test framework to your test target.
+Add `https://github.com/Uncommon/Rundown.git` as a package dependency in Xcode or in your `Package.swift`. In Xcode, choose **Up to Next Minor Version**, starting at `0.1.0`. Then add the product for your test framework to your test target.
 
 - For Swift Testing, add `RundownSwiftTesting`.
 - For XCTest, add `Rundown`.
@@ -14,8 +16,11 @@ Add `https://github.com/Uncommon/Rundown.git` as a package dependency in Xcode o
 In `Package.swift`, add this entry to the package's `dependencies` array:
 
 ```swift
-.package(url: "https://github.com/Uncommon/Rundown.git", branch: "main")
+.package(url: "https://github.com/Uncommon/Rundown.git",
+         .upToNextMinor(from: "0.1.0"))
 ```
+
+This accepts `0.1.x` patch releases, up to but excluding `0.2.0`.
 
 Then add the product to your existing test target's `dependencies`. For example, a Swift Testing target would include:
 
