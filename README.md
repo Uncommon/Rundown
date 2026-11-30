@@ -67,6 +67,8 @@ Run your tests as usual in Xcode or with `swift test`. Swift Testing sees one te
 - `context` groups examples that share a condition. `describe` works the same way and often names a feature or operation. You can nest either group.
 - `it` names one example and runs the assertions in its body. Read it with the group names to see what the test checks.
 
+**Note:** Using `try` inside an `#expect()` call in an `it` block can result in a compiler error about exceptions not being caught. You can work around this by using a local variable to pull the `try` outside the `#expect`, or by making the closure explicitly throwing with `() throws in`.
+
 ### In XCTest
 
 For best results, subclass `Rundown.TestCase` to enable full paths in failure messages, and use synchronous tests to enable nested activity logging. Test functions should be `@MainActor`.
