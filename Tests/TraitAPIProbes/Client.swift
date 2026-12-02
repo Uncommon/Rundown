@@ -2,7 +2,7 @@ import TraitProbeCore
 import TraitProbeIntegration
 import Testing
 
-private let context = Context(path: ["T0", "capability probes"])
+private let context = makeProbeContexts(for: SyncScope())[0]
 
 private func acceptsTesting(_ trait: any Testing.TestTrait) {}
 
@@ -42,6 +42,51 @@ private func checkInference() {
   precondition(mixed == .async)
   // Body inference cannot enforce trait execution compatibility: a sync body
   // can still accept an async-only trait. The real runner must preflight it.
+}
+
+private struct LegacyTrait: ExampleTrait {}
+
+private struct HookCondition: SyncConditionTrait, TraitApplicability {
+  var traitTargets: TraitTargets { .hooks }
+  func evaluateSynchronously() throws -> Bool { true }
+}
+
+private func checkContextAndApplicability() {
+  let contexts = makeProbeContexts(for: SharedScope())
+  let root = contexts[0]
+  let first = contexts[1]
+  let second = contexts[2]
+  let firstHook = contexts[3]
+  let secondHook = contexts[4]
+  precondition(first.element.path == second.element.path)
+  precondition(first.element.id != second.element.id)
+  precondition(first.isInherited && first.declaredTraits.isEmpty)
+  precondition(first.effectiveTraits[0].id == root.attachment.id)
+  precondition(first.effectiveTraits[0].trait is SharedScope)
+  precondition(firstHook.element.id == secondHook.element.id)
+  precondition(firstHook.invocationID != secondHook.invocationID)
+  precondition(firstHook.lifecycleElement.id == first.element.id)
+  precondition(firstHook.element.path != firstHook.path)
+  precondition(!firstHook.isInherited)
+  for kind in [TraitElement.Kind.group, .example, .hook(.afterEach)] {
+    precondition(probeApplicability(LegacyTrait(), to: kind))
+    precondition(probeApplicability(SharedCondition(), to: kind))
+  }
+  precondition(probeApplicability(HookCondition(), to: .hook(.afterAll)))
+  precondition(!probeApplicability(HookCondition(), to: .example))
+  precondition(!probeApplicability(HookCondition(), to: .group))
+  let recursive: any ScopeTrait = SharedScope()
+  precondition(!recursive.providesScope(for: root))
+  precondition(recursive.providesScope(for: first))
+  precondition(recursive.providesScope(for: firstHook))
+  let localContexts = makeProbeContexts(for: SyncScope())
+  let local: any ScopeTrait = SyncScope()
+  precondition(local.providesScope(for: localContexts[0]))
+  precondition(!local.providesScope(for: localContexts[1]))
+  let imported: any GroupTrait = Testing.ConditionTrait.requiresService
+  precondition(imported.isRecursive)
+  let defaultGroup: any GroupTrait = SharedDefaultGroup()
+  precondition(!defaultGroup.isRecursive)
 }
 
 private func checkScopes() async throws {
@@ -88,8 +133,9 @@ struct ProbeMain {
   static func main() async throws {
     try await checkConditions()
     checkInference()
+    checkContextAndApplicability()
     try await checkScopes()
     try await checkMainActorScopes()
-    print("PASS: existential dispatch, inference, main-actor scopes, and dual conformance")
+    print("PASS: dispatch, inference, context, applicability, main-actor scopes, and dual conformance")
   }
 }

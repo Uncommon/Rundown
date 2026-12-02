@@ -2,22 +2,31 @@ import TraitProbeCore
 import Testing
 
 extension Testing.ConditionTrait: TraitProbeCore.Trait, TraitProbeCore.AsyncConditionTrait,
-                                 TraitProbeCore.MetadataTrait {
-  public var traitMetadata: Metadata {
-    .init(comments: comments.map(\.rawValue))
+                                 TraitProbeCore.MetadataTrait, TraitProbeCore.GroupTrait {
+  public var traitMetadata: TraitMetadata {
+    .init(comments: comments.map(\.rawValue),
+          sourceLocation: .init(fileID: sourceLocation.fileID, filePath: sourceLocation.filePath,
+                                line: sourceLocation.line, column: sourceLocation.column))
   }
 }
 
 public struct SharedCondition: Testing.TestTrait, Testing.SuiteTrait,
-                               TraitProbeCore.SyncConditionTrait, TraitProbeCore.MetadataTrait {
+                               TraitProbeCore.SyncConditionTrait, TraitProbeCore.MetadataTrait,
+                               TraitProbeCore.GroupTrait {
   public init() {}
 
   public var isRecursive: Bool { true }
 
   // Testing's default comments and Rundown's metadata accessor coexist.
-  public var traitMetadata: Metadata { .init(comments: ["shared condition"]) }
+  public var traitMetadata: TraitMetadata { .init(comments: ["shared condition"]) }
 
   public func evaluateSynchronously() throws -> Bool { true }
+}
+
+// Also exercise Testing's default inheritance witness, not just concrete
+// built-ins or custom types that explicitly implement isRecursive.
+public struct SharedDefaultGroup: Testing.SuiteTrait, TraitProbeCore.GroupTrait {
+  public init() {}
 }
 
 public enum Environment {
@@ -27,12 +36,12 @@ public enum Environment {
 }
 
 public struct SharedScope: Testing.TestTrait, Testing.SuiteTrait, Testing.TestScoping,
-                           TraitProbeCore.AsyncScopeTrait {
+                           TraitProbeCore.AsyncScopeTrait, TraitProbeCore.GroupTrait {
   public init() {}
 
   public var isRecursive: Bool { true }
 
-  public func provideScope(for context: Context, performing body: AsyncBody) async throws {
+  public func provideScope(for context: TraitContext, performing body: AsyncBody) async throws {
     try await withBinding(performing: body)
   }
 

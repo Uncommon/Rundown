@@ -35,16 +35,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix="rundown-trait-api-") as temporary:
         output = Path(temporary)
         common = [swiftc, "-swift-version", "6", "-warnings-as-errors",
-                  "-package-name", "RundownTraitAPIProbes",
                   "-module-cache-path", str(output / "cache"),
                   "-target", f"{platform.machine()}-apple-macosx15.0", "-I", str(output)]
         testing = ["-F", str(frameworks)]
         for module, source, extra in [("TraitProbeCore", "Core.swift", []),
                                       ("TraitProbeIntegration", "Integration.swift", testing)]:
-            run(common + extra + ["-parse-as-library", "-emit-module", "-emit-object",
-                                  "-module-name", module, str(root / source),
-                                  "-emit-module-path", str(output / f"{module}.swiftmodule"),
-                                  "-o", str(output / f"{module}.o")])
+            run(common + ["-package-name", "RundownTraitAPIProbes"] + extra +
+                ["-parse-as-library", "-emit-module", "-emit-object",
+                 "-module-name", module, str(root / source),
+                 "-emit-module-path", str(output / f"{module}.swiftmodule"),
+                 "-o", str(output / f"{module}.o")])
             print(f"PASS: {module} compiles", flush=True)
         executable = output / "client"
         run(common + testing + ["-parse-as-library", str(root / "Client.swift"),
