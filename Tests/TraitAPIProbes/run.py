@@ -45,9 +45,13 @@ def main():
                         help="Also check real DSL probes, freshly emitting unchanged Rundown sources with this existing macro executable")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
-    swiftc = run(["xcrun", "--find", "swiftc"]).stdout.strip()
+    swiftc = run(["xcrun", "--sdk", "macosx", "--find", "swiftc"]).stdout.strip()
+    sdk = Path(run(["xcrun", "--sdk", "macosx", "--show-sdk-path"]).stdout.strip())
+    if not sdk.is_dir():
+        raise SystemExit(f"macOS SDK not found at {sdk}")
     version = run([swiftc, "--version"]).stdout.strip()
     print(version, flush=True)
+    print(f"SDK: {sdk}", flush=True)
     if args.require_swift and not re.search(r"Swift version " + re.escape(args.require_swift) + r"(?:\.|\s)", version):
         raise SystemExit(f"Expected Swift {args.require_swift}; refusing to claim baseline coverage")
     developer = Path(run(["xcode-select", "-p"]).stdout.strip())
@@ -58,6 +62,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="rundown-trait-api-") as temporary:
         output = Path(temporary)
         common = [swiftc, "-swift-version", "6", "-warnings-as-errors",
+                  "-sdk", str(sdk),
                   "-module-cache-path", str(output / "cache"),
                   "-target", f"{platform.machine()}-apple-macosx15.0", "-I", str(output)]
         testing = ["-F", str(frameworks)]

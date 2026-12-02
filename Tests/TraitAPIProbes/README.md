@@ -17,6 +17,8 @@ DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer \
 
 `--require-swift` checks the actual compiler version. Swift 6 language mode on a newer compiler is not Swift 6.2 baseline validation. The existing CI matrix runs these probes before resolving SwiftSyntax, using its selected Swift 6.2, 6.3, and 6.4 toolchains. Local execution needs Xcode and Python 3; it does not download dependencies, resolve packages, or modify Git state. Build artifacts and the module cache are created in a temporary directory and removed on exit.
 
+The runner resolves both the compiler and macOS SDK through `xcrun --sdk macosx`, respecting `DEVELOPER_DIR`, and passes `-sdk` to every compiler invocation. It prints the SDK path alongside the compiler version. This avoids relying on implicit SDK discovery when invoking `swiftc` directly.
+
 For the additional checks against real Rundown entry points, use an existing macro executable:
 
 ```sh
@@ -46,6 +48,8 @@ The core module is compiled without a Testing framework search path. The integra
 Swift 6.4.2 passed the initial positive/runtime probes and all six initial expected-failure probes on December 1, 2026. The second T0 task extends the fixture with the selected context/applicability signatures and a seventh negative client; the extended positive/runtime probes and all seven negative clients pass locally as well. Swift 6.2 and 6.3 were not installed locally; their CI results remain pending.
 
 On December 2, the completed T0 fixture passed the extended executable, seven standalone expected-failure cases, the real-DSL typecheck, and both real-DSL expected-failure cases on Swift 6.4.2. The source availability audit below is separate evidence from actual Swift 6.2 compiler execution, which remains pending.
+
+The subsequent Swift 6.2 CI attempt failed before compiling the core module with `unable to load standard library for target 'arm64-apple-macosx15.0'`. Its command omitted `-sdk`. The runner now supplies the selected macOS SDK explicitly; Swift 6.2 validation still requires a CI rerun with that fix.
 
 | Question | Observed result on Swift 6.4.2 |
 | --- | --- |
