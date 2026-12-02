@@ -17,9 +17,32 @@ def run(arguments, *, expect_success=True):
     return result
 
 
+def check_negatives(sources, compiler_arguments):
+    for source in sorted(sources):
+        expected = [(number, line.split("// expected-error: ", 1)[1])
+                    for number, line in enumerate(source.read_text().splitlines(), 1)
+                    if "// expected-error: " in line]
+        if not expected:
+            raise SystemExit(f"No expected diagnostic in {source}")
+        result = run(compiler_arguments + ["-typecheck", str(source)], expect_success=False)
+        diagnostics = re.findall(r"^" + re.escape(str(source)) + r":(\d+):\d+: error: (.*)$",
+                                 result.stdout, re.MULTILINE)
+        if result.returncode == 0 or len(diagnostics) != len(expected):
+            raise SystemExit(f"Unexpected diagnostic count for {source.name}:\n{result.stdout}")
+        for number, pattern in expected:
+            if not any(int(line) == number and re.search(pattern, message)
+                       for line, message in diagnostics):
+                raise SystemExit(f"Missing expected diagnostic at {source.name}:{number}:\n{result.stdout}")
+        print(f"PASS: {source.parent.name}/{source.name} rejects the unsupported composition", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--require-swift", help="Require this compiler version prefix, e.g. 6.2")
+    parser.add_argument("--rundown-modules", type=Path,
+                        help="Also typecheck real DSL probes against this existing Rundown Modules directory")
+    parser.add_argument("--rundown-macro-plugin", type=Path,
+                        help="Also check real DSL probes, freshly emitting unchanged Rundown sources with this existing macro executable")
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     swiftc = run(["xcrun", "--find", "swiftc"]).stdout.strip()
@@ -38,12 +61,12 @@ def main():
                   "-module-cache-path", str(output / "cache"),
                   "-target", f"{platform.machine()}-apple-macosx15.0", "-I", str(output)]
         testing = ["-F", str(frameworks)]
-        for module, source, extra in [("TraitProbeCore", "Core.swift", []),
-                                      ("TraitProbeIntegration", "Integration.swift", testing)]:
+        for module, sources, extra in [("TraitProbeCore", ["Core.swift", "Lifecycle.swift"], []),
+                                       ("TraitProbeIntegration", ["Integration.swift"], testing)]:
             run(common + ["-package-name", "RundownTraitAPIProbes"] + extra +
-                ["-parse-as-library", "-emit-module", "-emit-object",
-                 "-module-name", module, str(root / source),
-                 "-emit-module-path", str(output / f"{module}.swiftmodule"),
+                ["-parse-as-library", "-whole-module-optimization", "-emit-module", "-emit-object",
+                 "-module-name", module] + [str(root / source) for source in sources] +
+                ["-emit-module-path", str(output / f"{module}.swiftmodule"),
                  "-o", str(output / f"{module}.o")])
             print(f"PASS: {module} compiles", flush=True)
         executable = output / "client"
@@ -52,22 +75,41 @@ def main():
                                 "-Xlinker", "-rpath", "-Xlinker", str(frameworks),
                                 "-o", str(executable)])
         print(run([str(executable)]).stdout.strip(), flush=True)
-        for source in sorted((root / "Negative").glob("*.swift")):
-            expected = [(number, line.split("// expected-error: ", 1)[1])
-                        for number, line in enumerate(source.read_text().splitlines(), 1)
-                        if "// expected-error: " in line]
-            if not expected:
-                raise SystemExit(f"No expected diagnostic in {source}")
-            result = run(common + testing + ["-typecheck", str(source)], expect_success=False)
-            diagnostics = re.findall(r"^" + re.escape(str(source)) + r":(\d+):\d+: error: (.*)$",
-                                     result.stdout, re.MULTILINE)
-            if result.returncode == 0 or len(diagnostics) != len(expected):
-                raise SystemExit(f"Unexpected diagnostic count for {source.name}:\n{result.stdout}")
-            for number, pattern in expected:
-                if not any(int(line) == number and re.search(pattern, message)
-                           for line, message in diagnostics):
-                    raise SystemExit(f"Missing expected diagnostic at {source.name}:{number}:\n{result.stdout}")
-            print(f"PASS: {source.name} rejects the unsupported composition", flush=True)
+        check_negatives((root / "Negative").glob("*.swift"), common + testing)
+        if args.rundown_modules or args.rundown_macro_plugin:
+            actual = common + testing + ["-disable-sandbox",
+                                         "-I", str(developer / "Platforms/MacOSX.platform/Developer/usr/lib"),
+                                         "-plugin-path", str(Path(swiftc).parent.parent / "lib/swift/host/plugins/testing")]
+            if args.rundown_macro_plugin:
+                plugin = args.rundown_macro_plugin.resolve()
+                if not plugin.is_file():
+                    raise SystemExit(f"No existing macro executable at {plugin}")
+                # Outer execution permissions still apply. Avoid nesting the
+                # compiler's optional subprocess sandbox inside that sandbox.
+                run(actual + ["-package-name", "rundown", "-parse-as-library",
+                              "-emit-module", "-module-name", "Rundown",
+                              "-load-plugin-executable", f"{plugin}#RundownMacros"] +
+                    [str(source) for source in sorted((root.parents[1] / "Sources/Rundown").rglob("*.swift"))] +
+                    ["-emit-module-path", str(output / "Rundown.swiftmodule")])
+            else:
+                modules = args.rundown_modules.resolve()
+                if not (modules / "Rundown.swiftmodule").exists():
+                    raise SystemExit(f"No existing Rundown.swiftmodule in {modules}")
+                actual += ["-I", str(modules)]
+            # Emit only the unchanged standard adapters needed by the probe.
+            # Experimental @Spec registration is outside this syntax check.
+            adapter_sources = ["SwiftTestingSuite.swift", "MainActorSwiftTestingSuite.swift",
+                               "SwiftTestingReporter.swift", "AssertionPaths.swift"]
+            run(actual + ["-package-name", "rundown", "-parse-as-library", "-emit-module",
+                          "-module-name", "RundownSwiftTesting"] +
+                [str(root.parents[1] / "Sources/RundownSwiftTesting" / file) for file in adapter_sources] +
+                ["-emit-module-path", str(output / "RundownSwiftTesting.swiftmodule")])
+            run(actual + ["-package-name", "rundown", "-parse-as-library", "-emit-module",
+                          "-module-name", "TraitProbeDSLIntegration", str(root / "DSLIntegration.swift"),
+                          "-emit-module-path", str(output / "TraitProbeDSLIntegration.swiftmodule")])
+            run(actual + ["-typecheck", str(root / "DSLClient.swift")])
+            check_negatives((root / "DSLNegative").glob("*.swift"), actual)
+            print("PASS: real global/MainActorSuite DSL and standard Swift Testing spec overloads", flush=True)
 
 
 if __name__ == "__main__":

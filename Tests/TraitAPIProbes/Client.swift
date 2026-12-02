@@ -30,6 +30,30 @@ private func checkConditions() async throws {
   precondition(shared.traitMetadata.comments == ["shared condition"])
 }
 
+private struct Unsupported: Testing.TestTrait {}
+
+private func checkErasedConversion() throws {
+  let existing: any Testing.Trait = Testing.ConditionTrait.requiresService
+  let unevaluated = Testing.ConditionTrait.enabled(if: { () -> Bool in
+    preconditionFailure("Conversion evaluated a condition")
+  }(), sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column))
+  let converted = try checkedTraits([existing, SharedCondition(), existing, unevaluated])
+  precondition(converted.count == 4)
+  precondition(converted[0] is Testing.ConditionTrait && converted[1] is SharedCondition)
+  precondition(converted[2] is Testing.ConditionTrait)
+  let empty = try checkedTraits([])
+  precondition(empty.isEmpty)
+  do {
+    _ = try checkedTraits([existing, Unsupported(), existing, Unsupported()])
+    preconditionFailure("Unsupported erased traits were silently dropped")
+  }
+  catch let error as UnsupportedTestingTraits {
+    precondition(error.positions == [1, 3])
+    precondition(error.typeNames.count == 2 && error.typeNames.allSatisfy { $0.contains("Unsupported") })
+  }
+  print("PASS: erased conversion preserves order/duplicates, rejects unsupported entries, and never evaluates conditions")
+}
+
 private func checkInference() {
   let sync = example(.enabled(if: true)) {}
   let async = example(.enabled { true }) { await Task.yield() }
@@ -132,10 +156,13 @@ private func checkMainActorScopes() async throws {
 struct ProbeMain {
   static func main() async throws {
     try await checkConditions()
+    try checkErasedConversion()
     checkInference()
     checkContextAndApplicability()
     try await checkScopes()
     try await checkMainActorScopes()
+    try await checkLifecycleProbes(importedCondition: Testing.ConditionTrait.disabled(
+      sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column)))
     print("PASS: dispatch, inference, context, applicability, main-actor scopes, and dual conformance")
   }
 }
