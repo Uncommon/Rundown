@@ -129,7 +129,7 @@ extension ExampleNode {
   fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
-    guard !conditionDeclarations.isEmpty
+    guard !conditions.isEmpty
     else { return true }
 
     var gate = ConditionGate.enabled
@@ -158,7 +158,7 @@ extension ExampleNode {
         return true
       case .disabled:
         return false
-      case .failed(_, let error):
+      case .failed(let error):
         guard !reporter.shouldStop, reporter.classify(error) != .alreadyReported
         else { return false }
         if reporter.report(error, kind: .failure, at: self) == .propagate { throw error }

@@ -1,47 +1,37 @@
-/// One condition occurrence in a selected element's original trait list.
-/// Entries retain the original values, including duplicates.
-struct ConditionDeclaration: Sendable {
-  let condition: any AsyncConditionTrait
-
-  var metadata: TraitMetadata? { (condition as? any MetadataTrait)?.traitMetadata }
-
-  func evaluate() async throws -> Bool {
-    try await condition.evaluate()
-  }
-
-  func evaluate() throws -> Bool {
-    guard let condition = condition as? any SyncConditionTrait
-    else { throw UnexpectedAsyncError() }
-    return try condition.evaluateSynchronously()
-  }
-}
-
-/// Retains the responsible declaration for later disabled/failure attribution.
+/// The result of evaluating a selected target's conditions.
 enum ConditionGate: Sendable {
   case enabled
-  case disabled(ConditionDeclaration)
-  case failed(ConditionDeclaration, any Error)
+  case disabled
+  case failed(any Error)
 }
 
 extension ExampleNode {
-  /// Selection is already resolved. Ancestor gates are checked at their own
-  /// boundaries, and hook conditions are integrated separately.
-  var conditionDeclarations: [ConditionDeclaration] {
+  /// Selection is already resolved. Keep original values, order, and duplicates;
+  /// ancestor gates and hook conditions are handled at their own boundaries.
+  var conditions: [any AsyncConditionTrait] {
     guard isSelected, isGroup || isExample
     else { return [] }
-    return traits.compactMap { trait in
-      (trait as? any AsyncConditionTrait).map { .init(condition: $0) }
-    }
+    return traits.compactMap { $0 as? any AsyncConditionTrait }
   }
 
   @DeAsyncRD
   func conditionGate() async -> ConditionGate {
-    for declaration in conditionDeclarations {
+    for condition in conditions {
       do {
-        if try await !declaration.evaluate() { return .disabled(declaration) }
+        if try await !evaluateCondition(condition) { return .disabled }
       }
-      catch { return .failed(declaration, error) }
+      catch { return .failed(error) }
     }
     return .enabled
   }
+}
+
+private func evaluateCondition(_ condition: any AsyncConditionTrait) async throws -> Bool {
+  try await condition.evaluate()
+}
+
+private func evaluateCondition(_ condition: any AsyncConditionTrait) throws -> Bool {
+  guard let condition = condition as? any SyncConditionTrait
+  else { throw UnexpectedAsyncError() }
+  return try condition.evaluateSynchronously()
 }

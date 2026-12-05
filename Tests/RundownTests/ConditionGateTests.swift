@@ -3,7 +3,7 @@ import XCTest
 
 private struct GateMarker: Trait {}
 
-private final class GatePredicate: SyncConditionTrait, MetadataTrait {
+private final class GatePredicate: SyncConditionTrait {
   let name: String
   let log: Box<[String]>
   let value: Bool
@@ -15,8 +15,6 @@ private final class GatePredicate: SyncConditionTrait, MetadataTrait {
     self.value = value
     self.error = error
   }
-
-  var traitMetadata: TraitMetadata { .init(comments: [name]) }
 
   func evaluateSynchronously() throws -> Bool {
     log.note("gate:\(name)")
@@ -50,7 +48,7 @@ private struct AsyncGateReporter: Reporter {
 }
 
 final class ConditionGateTests: XCTestCase {
-  func testDeclarationsRetainDuplicatesOriginalValuesAndShortCircuitOrder() {
+  func testConditionsRetainDuplicatesOriginalValuesAndShortCircuitOrder() {
     let log = Box([String]())
     let shared = GatePredicate("shared", log: log)
     let disabled = GatePredicate("disabled", log: log, value: false)
@@ -59,29 +57,28 @@ final class ConditionGateTests: XCTestCase {
       it("provides a selected example") {}
     }
     let node = group.node
-    let declarations = node.conditionDeclarations
+    let conditions = node.conditions
 
     XCTAssertTrue(log.wrappedValue.isEmpty, "Tree construction must not evaluate conditions")
-    XCTAssertEqual(declarations.count, 4)
-    XCTAssertTrue((declarations[0].condition as? GatePredicate) === shared)
-    XCTAssertTrue((declarations[1].condition as? GatePredicate) === shared)
-    guard case .disabled(let declaration) = node.conditionGate()
+    XCTAssertEqual(conditions.count, 4)
+    XCTAssertTrue((conditions[0] as? GatePredicate) === shared)
+    XCTAssertTrue((conditions[1] as? GatePredicate) === shared)
+    XCTAssertTrue((conditions[2] as? GatePredicate) === disabled)
+    XCTAssertTrue((conditions[3] as? GatePredicate) === unreachable)
+    guard case .disabled = node.conditionGate()
     else { return XCTFail("Expected the first false condition") }
-    XCTAssertTrue((declaration.condition as? GatePredicate) === disabled)
-    XCTAssertEqual(declaration.metadata?.comments, ["disabled"])
     XCTAssertEqual(log.wrappedValue, ["gate:shared", "gate:shared", "gate:disabled"])
   }
 
-  func testThrowingGateRetainsItsDeclarationAndOriginalError() {
+  func testThrowingGatePreservesItsOriginalErrorAndShortCircuits() {
     let log = Box([String]())
     let group: ExampleGroup<SyncCall> = describe("root", GateMarker(), GatePredicate("failure", log: log, error: TestError(id: 7)),
                                                  GatePredicate("unreachable", log: log)) {
       it("provides a selected example") {}
     }
 
-    guard case .failed(let declaration, let error) = group.node.conditionGate()
+    guard case .failed(let error) = group.node.conditionGate()
     else { return XCTFail("Expected the throwing condition") }
-    XCTAssertEqual(declaration.metadata?.comments, ["failure"])
     XCTAssertEqual(error as? TestError, .init(id: 7))
     XCTAssertEqual(log.wrappedValue, ["gate:failure"])
   }
@@ -100,8 +97,8 @@ final class ConditionGateTests: XCTestCase {
     let node = group.node
 
     XCTAssertEqual(node.children.count, 3)
-    XCTAssertTrue(node.children[0].conditionDeclarations.isEmpty)
-    XCTAssertTrue(node.children[2].conditionDeclarations.isEmpty)
+    XCTAssertTrue(node.children[0].conditions.isEmpty)
+    XCTAssertTrue(node.children[2].conditions.isEmpty)
     try node.run(with: PlainReporter())
     XCTAssertEqual(log.wrappedValue, ["gate:focused"])
   }
