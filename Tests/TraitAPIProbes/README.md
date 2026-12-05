@@ -100,4 +100,16 @@ The user reported the complete pre-T1 CI matrix passed on December 2, including 
 
 The original broader T1 checkpoint passed local API/regression checks, including 184 core XCTest cases, one mixed-framework XCTest case, 48 Swift Testing tests, and 42 expected invalid-sequence diagnostics checked separately. Later API reductions retained two trait tests and four declaration-location tests, with local optional-probe success. These historical results do not validate future runtime gate execution.
 
-On December 5, the aligned fixture passed the full optional probe run locally on Swift 6.4.2: both modules, all condition/lifecycle and callback checks, six standalone expected compiler failures, actual DSL/public-API clients, and two DSL expected failures. Six focused production API/location tests also passed. The obsolete context-mutation negative client was removed, so the current total is eight expected compiler failures. This revision has no new CI result. Production host cancellation/reporting, concurrent traversal, and experimental discovery ownership remain T2 validation work; scope lifecycle integration remains T4.
+The final reduced T1 checkpoint passed these local checks on December 5 with Swift 6.4.2, SwiftSyntax 604.0.0, and the macOS 27.2 SDK:
+
+| Check | Result |
+| --- | --- |
+| Package tests | 179 core XCTest cases, one mixed-framework XCTest case, and 48 Swift Testing tests passed; 22 existing known issues remain expected |
+| Invalid-sequence fixture | All 42 annotated error locations/messages matched in a separate build with automatic resolution disabled |
+| Full optional probe run | Both modules, condition/lifecycle and callback checks, six standalone plus two DSL expected failures, real-DSL clients, and production public-API client passed |
+| Core-only external client | Retained public API typechecked with only `import Rundown`, no testable import or package access |
+| Downstream macOS adapters | Two XCTest cases and three Swift Testing tests passed |
+| Downstream runtime discovery | One parameterized test with two cases passed; this does not establish Xcode Test Navigator presentation |
+| Static checks | Python syntax, documentation links/fences/whitespace, removed API references, and no `import Testing` in core sources passed |
+
+The invalid-sequence wrapper test was skipped in the package run because its nested `swift build` does not disable automatic dependency resolution; its fixture was checked separately against the same annotations. These checks did not change production code. T1 is locally complete; this revision has no new Swift 6.2/6.3, alternate SwiftSyntax, or non-macOS platform smoke CI result. The earlier matrix report applies only to pre-T1 code. Production host cancellation/reporting, concurrent traversal, and experimental discovery ownership remain T2 validation work; scope lifecycle integration remains T4.
