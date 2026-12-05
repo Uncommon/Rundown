@@ -6,9 +6,9 @@ import TraitProbeIntegration
 import TraitProbeDSLIntegration
 
 func globalSyncGroup() -> ExampleGroup<SyncCall> {
-  describe("global sync", .enabled(if: true), Testing.ConditionTrait.requiresService) {
+  describe("global sync", .enabled(if: true, "service available"), Testing.ConditionTrait.requiresService) {
     aroundEach(.enabled(if: true)) { inner in try inner() }
-    beforeEach("setup", .enabled(if: true)) {}
+    beforeEach("setup", .disabled(if: false, "setup unavailable")) {}
     it("accepts existing condition values", Testing.ConditionTrait.requiresService, SharedCondition()) {}
     afterEach("cleanup", .enabled(if: true)) {}
   }
@@ -21,7 +21,7 @@ func globalAsyncGroup() -> ExampleGroup<AsyncCall> {
     }
     beforeEach("setup", .enabled { true }) { await Task.yield() }
     it("accepts native shorthand", .enabled(if: true), SharedCondition()) { await Task.yield() }
-    afterEach("cleanup", .enabled { true }) { await Task.yield() }
+    afterEach("cleanup", .disabled("cleanup unavailable") { false }) { await Task.yield() }
   }
 }
 

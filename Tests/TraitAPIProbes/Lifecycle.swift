@@ -354,7 +354,7 @@ public func checkLifecycleProbes(importedCondition: any Trait) async throws {
 
   for result in [true, false] {
     let concurrent = Trace()
-    let decision = Decision(AsyncCondition {
+    let decision = Decision(AsyncCondition.enabled {
       concurrent.note("evaluation")
       await Task.yield()
       return result

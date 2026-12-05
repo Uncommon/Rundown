@@ -1,43 +1,5 @@
-// Factory and body-overload sketches. The condition/metadata protocols are
-// compiled directly from production sources into this fixture module.
-public struct SyncCondition: SyncConditionTrait {
-  private let predicate: @Sendable () throws -> Bool
-
-  public init(_ predicate: @escaping @Sendable () throws -> Bool) {
-    self.predicate = predicate
-  }
-
-  public func evaluateSynchronously() throws -> Bool {
-    try predicate()
-  }
-}
-
-public struct AsyncCondition: AsyncConditionTrait {
-  private let predicate: @Sendable () async throws -> Bool
-
-  public init(_ predicate: @escaping @Sendable () async throws -> Bool) {
-    self.predicate = predicate
-  }
-
-  public func evaluate() async throws -> Bool {
-    try await predicate()
-  }
-}
-
-public extension Trait where Self == SyncCondition {
-  static func enabled(if predicate: @autoclosure @escaping @Sendable () throws -> Bool) -> Self {
-    .init(predicate)
-  }
-
-  static var disabled: Self { .init { false } }
-}
-
-public extension Trait where Self == AsyncCondition {
-  static func enabled(_ predicate: @escaping @Sendable () async throws -> Bool) -> Self {
-    .init(predicate)
-  }
-}
-
+// Body-overload sketches. Trait APIs and condition factories are compiled
+// directly from production sources into this fixture module.
 public typealias SyncBody = @Sendable () throws -> Void
 public typealias AsyncBody = @Sendable () async throws -> Void
 public typealias SyncMainBody = @MainActor @Sendable () throws -> Void

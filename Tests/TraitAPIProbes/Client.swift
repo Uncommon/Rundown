@@ -9,7 +9,9 @@ private func checkConditions() async throws {
                                                sourceLocation: .init(fileID: #fileID, filePath: #filePath,
                                                                      line: #line, column: #column))
   let traits: [any TraitProbeCore.Trait] = [SyncCondition.enabled(if: true),
-                                          AsyncCondition.enabled { true }, imported, SharedCondition()]
+                                          SyncCondition.disabled(if: false),
+                                          AsyncCondition.enabled { true },
+                                          AsyncCondition.disabled { false }, imported, SharedCondition()]
   for trait in traits {
     guard let condition = trait as? any AsyncConditionTrait
     else { preconditionFailure("Condition capability was lost") }
@@ -19,7 +21,7 @@ private func checkConditions() async throws {
   precondition(imported.traitMetadata.comments == ["existing comment"])
   precondition((imported as any TraitProbeCore.Trait) is any AsyncConditionTrait)
   precondition(!((imported as any TraitProbeCore.Trait) is any SyncConditionTrait))
-  let disabled = try requiringSync(SyncCondition.disabled)
+  let disabled = try requiringSync(SyncCondition.disabled())
   precondition(!disabled)
   let shared = SharedCondition()
   acceptsTesting(shared)

@@ -6,35 +6,3 @@ import TraitProbeIntegration
 
 extension Testing.ConditionTrait: Rundown.Trait {}
 extension TraitProbeIntegration.SharedCondition: Rundown.Trait {}
-
-public struct DSLCondition: Rundown.SyncConditionTrait {
-  private let predicate: @Sendable () throws -> Bool
-
-  public init(_ predicate: @escaping @Sendable () throws -> Bool) {
-    self.predicate = predicate
-  }
-
-  public func evaluateSynchronously() throws -> Bool { try predicate() }
-}
-
-public struct DSLAsyncCondition: Rundown.AsyncConditionTrait {
-  private let predicate: @Sendable () async throws -> Bool
-
-  public init(_ predicate: @escaping @Sendable () async throws -> Bool) {
-    self.predicate = predicate
-  }
-
-  public func evaluate() async throws -> Bool { try await predicate() }
-}
-
-public extension Rundown.Trait where Self == DSLCondition {
-  static func enabled(if predicate: @autoclosure @escaping @Sendable () throws -> Bool) -> Self {
-    .init(predicate)
-  }
-}
-
-public extension Rundown.Trait where Self == DSLAsyncCondition {
-  static func enabled(_ predicate: @escaping @Sendable () async throws -> Bool) -> Self {
-    .init(predicate)
-  }
-}

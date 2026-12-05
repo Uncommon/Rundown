@@ -2,7 +2,7 @@
 
 Compile and reference-model checks for [the traits roadmap](../../TRAITS_PLAN.md). The fixture checks the retained condition/metadata API and direct Swift Testing reuse. It does not implement condition execution in Rundown's runners.
 
-The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, and `Traits/ConditionTraits.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy. Factory/body overloads and the lifecycle model remain fixture-only. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
+The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, `Traits/ConditionTraits.swift`, and `Traits/Conditions.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy. Body overload sketches and the lifecycle model remain fixture-only; condition factories use their production implementations. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
 
 ## Running the checks
 
@@ -38,15 +38,15 @@ The optional mode emits the full current Rundown sources when a macro executable
 
 | File/module | Purpose |
 | --- | --- |
-| Production API files / `TraitProbeCore` | Actual marker, condition, metadata, and source-location declarations |
-| `Core.swift` / `TraitProbeCore` | Fixture-only condition factories, callback aliases, and sync/async body overload sketches |
+| Production API files / `TraitProbeCore` | Actual marker, condition protocols/factories, metadata, and source-location declarations |
+| `Core.swift` / `TraitProbeCore` | Fixture-only callback aliases and sync/async body overload sketches |
 | `Lifecycle.swift` / `TraitProbeCore` | Condition decisions and sequential hook/fixture lifecycle reference model |
 | `ScopeSignatures.swift` / `TraitProbeCore` | Small callback compatibility sketches for later T4 scope work; no target/context or selection policy |
 | `Integration.swift` / `TraitProbeIntegration` | Direct Testing condition conformance, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Condition dispatch, factory lookup, lifecycle scenarios, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
 | `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and two expected failures |
-| `PublicAPIClient.swift` | Optional external client of the production condition/metadata API with custom dual conformance |
+| `PublicAPIClient.swift` | Optional external client of native factories/metadata, custom dual conformance, and unchanged host factory lookup |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
@@ -73,7 +73,7 @@ Concrete Testing conditions reuse the public `evaluate()` witness without a wrap
 
 Fixture body overloads demonstrate that a synchronous body can syntactically accept an async-only trait, so execution preflight is still necessary. Qualified Testing-only custom factories work; their shorthand does not automatically become available in a Rundown trait argument. Erased `any Testing.TestTrait` values do not statically guarantee native conformance; a public conversion API remains deferred.
 
-The optional DSL bridge uses actual Rundown condition protocols for its native factory carriers and temporary marker conformances for imported/shared conditions. It checks global and `MainActorSuite` builders and standard `SwiftTestingSuite`/`MainActorSwiftTestingSuite` entry points. These clients are typechecked, not executed; acceptance does not claim that production gates already run. The task-local wrapper is called explicitly from `aroundEach`, without attaching a hypothetical scope trait.
+The optional DSL checks use production native factories directly. The temporary bridge supplies only marker conformances for imported/shared conditions, without duplicate native factory carriers. It checks global and `MainActorSuite` builders and standard `SwiftTestingSuite`/`MainActorSwiftTestingSuite` entry points. These clients are typechecked, not executed; acceptance does not claim that production gates already run. The task-local wrapper is called explicitly from `aroundEach`, without attaching a hypothetical scope trait.
 
 The callback sketches retain one conformer implementing all four sync/async and nonisolated/main-actor signatures. Distinct `performingOnMainActor:` labels avoid the overload collision found in the original T1 probe. Positive calls retain actor-confined non-Sendable captures, and negative clients reject async callbacks in sync scopes, erased main-actor isolation, and off-actor calls. These sketches do not export production scope protocols or prescribe a future scope context.
 
@@ -113,3 +113,6 @@ The final reduced T1 checkpoint passed these local checks on December 5 with Swi
 | Static checks | Python syntax, documentation links/fences/whitespace, removed API references, and no `import Testing` in core sources passed |
 
 The invalid-sequence wrapper test was skipped in the package run because its nested `swift build` does not disable automatic dependency resolution; its fixture was checked separately against the same annotations. These checks did not change production code. T1 is locally complete; this revision has no new Swift 6.2/6.3, alternate SwiftSyntax, or non-macOS platform smoke CI result. The earlier matrix report applies only to pre-T1 code. Production host cancellation/reporting, concurrent traversal, and experimental discovery ownership remain T2 validation work; scope lifecycle integration remains T4.
+
+
+For T2's native-factory task, the probes were rerun against production `SyncCondition`/`AsyncCondition` factories, including enabled/disabled forms, reasons, caller metadata, and host `@Test(.enabled(if:))` lookup with both modules imported. The full optional run passed locally on Swift 6.4.2 with all eight expected compiler failures. Twelve focused factory/API/location tests passed, including six new factory tests; the package run passed 185 core XCTest cases, one mixed-framework XCTest case, and 48 Swift Testing tests with 22 existing known issues. The invalid-sequence wrapper was excluded; its fixture was verified during final T1 validation and not rerun for this task. Runner gates and decision reuse remain future T2 work, and this revision has no new CI result.

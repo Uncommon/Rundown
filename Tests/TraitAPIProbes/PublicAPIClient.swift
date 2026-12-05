@@ -19,3 +19,22 @@ func publicConditionValues() async throws {
   let testing: any Testing.TestTrait = PublicSharedCondition()
   _ = testing.comments
 }
+
+func publicNativeFactories() async throws {
+  let traits: [any Rundown.Trait] = [.enabled(if: true, "service available"),
+                                    .disabled(if: false, "service unavailable"),
+                                    .disabled("maintenance"),
+                                    .enabled("async service check") { true },
+                                    .disabled("async maintenance check") { false }]
+
+  for trait in traits {
+    let condition = trait as! any Rundown.AsyncConditionTrait
+    let metadata = trait as! any Rundown.MetadataTrait
+
+    _ = try await condition.evaluate()
+    _ = metadata.traitMetadata.sourceLocation
+  }
+}
+
+@Test(.enabled(if: true))
+func preservesHostFactoryLookup() {}
