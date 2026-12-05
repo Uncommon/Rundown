@@ -40,6 +40,9 @@ extension ExampleNode {
     try await runInRootScope(reporter) {
       guard try await validateAsyncComposition(reporter)
       else { return }
+      guard !reporter.shouldStop,
+            try handleConditionGate(await conditionGate(), reporter)
+      else { return }
       try await traverse(reporter)
     }
   }
@@ -109,11 +112,57 @@ extension ExampleNode {
     let hooks = inherited.including(self)
     try await withGroupHooks(reporter) {
       let error = await forEachChild(selected, concurrently: concurrent) { child in
+        guard try await child.checkChildConditions(reporter)
+        else { return }
         try await self.runAround(self.selectedHooks(.aroundEachPeer)[...], reporter) {
           try await self.runElement(child, reporter, inheriting: hooks)
         }
       }
       if let error { throw error }
+    }
+  }
+
+  /// Checks a child before entering its peer lifecycle. A gate failure opens a
+  /// reporting scope; enabled/disabled gates do not add empty activities or
+  /// change the existing activity and path structure of hooks and examples.
+  @DeAsyncRD
+  fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
+    guard !reporter.shouldStop
+    else { return false }
+    guard !conditionDeclarations.isEmpty
+    else { return true }
+
+    var gate = ConditionGate.enabled
+    await withPath { gate = await conditionGate() }
+    guard case .failed = gate
+    else { return try handleConditionGate(gate, reporter) }
+
+    var propagated: (any Error)?
+    await withPath {
+      let report: () async -> Void = {
+        do { _ = try handleConditionGate(gate, reporter) }
+        catch { propagated = error }
+      }
+
+      await reporter.scope(for: self, report)
+    }
+    if let propagated { throw propagated }
+    return false
+  }
+
+  /// False conditions are local omissions, never host skip/cancellation errors.
+  /// More detailed trait metadata attribution belongs to reporter integration.
+  fileprivate func handleConditionGate(_ gate: ConditionGate, _ reporter: any Reporter) throws -> Bool {
+    switch gate {
+      case .enabled:
+        return true
+      case .disabled:
+        return false
+      case .failed(_, let error):
+        guard !reporter.shouldStop, reporter.classify(error) != .alreadyReported
+        else { return false }
+        if reporter.report(error, kind: .failure, at: self) == .propagate { throw error }
+        return false
     }
   }
 
