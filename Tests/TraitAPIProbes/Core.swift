@@ -85,33 +85,6 @@ public struct TraitContext: Sendable {
   public var isInherited: Bool { attachment.origin.id != element.id }
 }
 
-public struct TraitTargets: OptionSet, Sendable {
-  public let rawValue: UInt8
-
-  public init(rawValue: UInt8) { self.rawValue = rawValue }
-
-  public static let groups = Self(rawValue: 1 << 0)
-  public static let examples = Self(rawValue: 1 << 1)
-  public static let hooks = Self(rawValue: 1 << 2)
-  public static let all: Self = [.groups, .examples, .hooks]
-
-  public func contains(_ kind: TraitElement.Kind) -> Bool {
-    switch kind {
-      case .group: contains(.groups)
-      case .example: contains(.examples)
-      case .hook: contains(.hooks)
-    }
-  }
-}
-
-public protocol TraitApplicability: Trait {
-  var traitTargets: TraitTargets { get }
-}
-
-public protocol GroupTrait: Trait {
-  var isRecursive: Bool { get }
-}
-
 public struct TraitMetadata: Sendable {
   public let comments: [String]
   public let sourceLocation: DeclarationLocation?
@@ -191,11 +164,7 @@ public protocol ScopeTrait: Trait {
 
 public extension ScopeTrait {
   func providesScope(for context: TraitContext) -> Bool {
-    let recursive = (self as? any GroupTrait)?.isRecursive ?? false
-    if !context.isInherited {
-      return context.element.kind != .group || !recursive
-    }
-    return recursive && context.element.kind == .example
+    !context.isInherited
   }
 }
 
@@ -209,12 +178,12 @@ public protocol AsyncScopeTrait: ScopeTrait {
 
 public protocol SyncMainScopeTrait: ScopeTrait {
   @MainActor
-  func provideScope(for context: TraitContext, performing body: SyncMainBody) throws
+  func provideScope(for context: TraitContext, performingOnMainActor body: SyncMainBody) throws
 }
 
 public protocol AsyncMainScopeTrait: ScopeTrait {
   @MainActor
-  func provideScope(for context: TraitContext, performing body: AsyncMainBody) async throws
+  func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainBody) async throws
 }
 
 public struct SyncScope: SyncScopeTrait {
@@ -237,7 +206,7 @@ public struct SyncMainScope: SyncMainScopeTrait {
   public init() {}
 
   @MainActor
-  public func provideScope(for context: TraitContext, performing body: SyncMainBody) throws {
+  public func provideScope(for context: TraitContext, performingOnMainActor body: SyncMainBody) throws {
     try body()
   }
 }
@@ -246,9 +215,23 @@ public struct AsyncMainScope: AsyncMainScopeTrait {
   public init() {}
 
   @MainActor
-  public func provideScope(for context: TraitContext, performing body: AsyncMainBody) async throws {
+  public func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainBody) async throws {
     try await body()
   }
+}
+
+public struct MultiScope: SyncScopeTrait, AsyncScopeTrait, SyncMainScopeTrait, AsyncMainScopeTrait {
+  public init() {}
+
+  public func provideScope(for context: TraitContext, performing body: SyncBody) throws { try body() }
+
+  public func provideScope(for context: TraitContext, performing body: AsyncBody) async throws { try await body() }
+
+  @MainActor
+  public func provideScope(for context: TraitContext, performingOnMainActor body: SyncMainBody) throws { try body() }
+
+  @MainActor
+  public func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainBody) async throws { try await body() }
 }
 
 public enum Execution: Equatable, Sendable {
@@ -295,6 +278,3 @@ public func makeProbeContexts(for trait: any Trait) -> [TraitContext] {
     examples.map { context(hook, lifecycle: $0, attachment: hookAttachment, local: true) }
 }
 
-public func probeApplicability(_ trait: any Trait, to kind: TraitElement.Kind) -> Bool {
-  ((trait as? any TraitApplicability)?.traitTargets ?? .all).contains(kind)
-}

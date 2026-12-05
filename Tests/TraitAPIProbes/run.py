@@ -113,6 +113,8 @@ def main():
                           "-module-name", "TraitProbeDSLIntegration", str(root / "DSLIntegration.swift"),
                           "-emit-module-path", str(output / "TraitProbeDSLIntegration.swiftmodule")])
             run(actual + ["-typecheck", str(root / "DSLClient.swift")])
+            run(actual + ["-typecheck", str(root / "PublicAPIClient.swift")])
+            print("PASS: implemented Rundown public capability API from an external client", flush=True)
             check_negatives((root / "DSLNegative").glob("*.swift"), actual)
             print("PASS: real global/MainActorSuite DSL and standard Swift Testing spec overloads", flush=True)
 

@@ -2,7 +2,7 @@ import TraitProbeCore
 import Testing
 
 extension Testing.ConditionTrait: TraitProbeCore.Trait, TraitProbeCore.AsyncConditionTrait,
-                                 TraitProbeCore.MetadataTrait, TraitProbeCore.GroupTrait {
+                                 TraitProbeCore.MetadataTrait {
   public var traitMetadata: TraitMetadata {
     #if compiler(>=6.3)
     let filePath = sourceLocation.filePath
@@ -16,22 +16,13 @@ extension Testing.ConditionTrait: TraitProbeCore.Trait, TraitProbeCore.AsyncCond
 }
 
 public struct SharedCondition: Testing.TestTrait, Testing.SuiteTrait,
-                               TraitProbeCore.SyncConditionTrait, TraitProbeCore.MetadataTrait,
-                               TraitProbeCore.GroupTrait {
+                               TraitProbeCore.SyncConditionTrait, TraitProbeCore.MetadataTrait {
   public init() {}
-
-  public var isRecursive: Bool { true }
 
   // Testing's default comments and Rundown's metadata accessor coexist.
   public var traitMetadata: TraitMetadata { .init(comments: ["shared condition"]) }
 
   public func evaluateSynchronously() throws -> Bool { true }
-}
-
-// Also exercise Testing's default inheritance witness, not just concrete
-// built-ins or custom types that explicitly implement isRecursive.
-public struct SharedDefaultGroup: Testing.SuiteTrait, TraitProbeCore.GroupTrait {
-  public init() {}
 }
 
 public enum Environment {
@@ -41,10 +32,8 @@ public enum Environment {
 }
 
 public struct SharedScope: Testing.TestTrait, Testing.SuiteTrait, Testing.TestScoping,
-                           TraitProbeCore.AsyncScopeTrait, TraitProbeCore.GroupTrait {
+                           TraitProbeCore.AsyncScopeTrait {
   public init() {}
-
-  public var isRecursive: Bool { true }
 
   public func provideScope(for context: TraitContext, performing body: AsyncBody) async throws {
     try await withBinding(performing: body)
@@ -70,7 +59,7 @@ public extension Testing.Trait where Self == Testing.ConditionTrait {
 }
 
 // Checked conversion for already-erased values. Acceptance guarantees only a
-// native marker conformance; applicability/call-type preflight remains separate.
+// native marker conformance; call-type preflight remains separate.
 public struct UnsupportedTestingTraits: Error {
   public let positions: [Int]
   public let typeNames: [String]

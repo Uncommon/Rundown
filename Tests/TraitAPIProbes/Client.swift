@@ -68,14 +68,7 @@ private func checkInference() {
   // can still accept an async-only trait. The real runner must preflight it.
 }
 
-private struct LegacyTrait: ExampleTrait {}
-
-private struct HookCondition: SyncConditionTrait, TraitApplicability {
-  var traitTargets: TraitTargets { .hooks }
-  func evaluateSynchronously() throws -> Bool { true }
-}
-
-private func checkContextAndApplicability() {
+private func checkContext() {
   let contexts = makeProbeContexts(for: SharedScope())
   let root = contexts[0]
   let first = contexts[1]
@@ -92,29 +85,18 @@ private func checkContextAndApplicability() {
   precondition(firstHook.lifecycleElement.id == first.element.id)
   precondition(firstHook.element.path != firstHook.path)
   precondition(!firstHook.isInherited)
-  for kind in [TraitElement.Kind.group, .example, .hook(.afterEach)] {
-    precondition(probeApplicability(LegacyTrait(), to: kind))
-    precondition(probeApplicability(SharedCondition(), to: kind))
-  }
-  precondition(probeApplicability(HookCondition(), to: .hook(.afterAll)))
-  precondition(!probeApplicability(HookCondition(), to: .example))
-  precondition(!probeApplicability(HookCondition(), to: .group))
-  let recursive: any ScopeTrait = SharedScope()
-  precondition(!recursive.providesScope(for: root))
-  precondition(recursive.providesScope(for: first))
-  precondition(recursive.providesScope(for: firstHook))
+  let shared: any ScopeTrait = SharedScope()
+  precondition(shared.providesScope(for: root))
+  precondition(!shared.providesScope(for: first))
+  precondition(shared.providesScope(for: firstHook))
   let localContexts = makeProbeContexts(for: SyncScope())
   let local: any ScopeTrait = SyncScope()
   precondition(local.providesScope(for: localContexts[0]))
   precondition(!local.providesScope(for: localContexts[1]))
-  let imported: any GroupTrait = Testing.ConditionTrait.requiresService
-  precondition(imported.isRecursive)
-  let defaultGroup: any GroupTrait = SharedDefaultGroup()
-  precondition(!defaultGroup.isRecursive)
 }
 
 private func checkScopes() async throws {
-  let traits: [any TraitProbeCore.Trait] = [SyncScope(), AsyncScope(), SharedScope()]
+  let traits: [any TraitProbeCore.Trait] = [SyncScope(), AsyncScope(), SharedScope(), MultiScope()]
   for trait in traits {
     if let scope = trait as? any SyncScopeTrait {
       try scope.provideScope(for: context) {}
@@ -142,9 +124,9 @@ private final class LocalValue {
 @MainActor
 private func checkMainActorScopes() async throws {
   let value = LocalValue()
-  let sync: any SyncMainScopeTrait = SyncMainScope()
+  let sync: any SyncMainScopeTrait = MultiScope()
   try sync.provideScope(for: context) { value.count += 1 }
-  let async: any AsyncMainScopeTrait = AsyncMainScope()
+  let async: any AsyncMainScopeTrait = MultiScope()
   try await async.provideScope(for: context) {
     await Task.yield()
     value.count += 1
@@ -158,11 +140,11 @@ struct ProbeMain {
     try await checkConditions()
     try checkErasedConversion()
     checkInference()
-    checkContextAndApplicability()
+    checkContext()
     try await checkScopes()
     try await checkMainActorScopes()
     try await checkLifecycleProbes(importedCondition: Testing.ConditionTrait.disabled(
       sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column)))
-    print("PASS: dispatch, inference, context, applicability, main-actor scopes, and dual conformance")
+    print("PASS: dispatch, inference, context, main-actor scopes, and dual conformance")
   }
 }
