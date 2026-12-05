@@ -18,7 +18,7 @@ extension ExampleNode {
   func conditionGate() async -> ConditionGate {
     for condition in conditions {
       do {
-        if try await !evaluateCondition(condition) { return .disabled }
+        if try await !evaluate(condition: condition) { return .disabled }
       }
       catch { return .failed(error) }
     }
@@ -26,11 +26,11 @@ extension ExampleNode {
   }
 }
 
-private func evaluateCondition(_ condition: any AsyncConditionTrait) async throws -> Bool {
+private func evaluate(condition: any AsyncConditionTrait) async throws -> Bool {
   try await condition.evaluate()
 }
 
-private func evaluateCondition(_ condition: any AsyncConditionTrait) throws -> Bool {
+private func evaluate(condition: any AsyncConditionTrait) throws -> Bool {
   guard let condition = condition as? any SyncConditionTrait
   else { throw UnexpectedAsyncError() }
   return try condition.evaluateSynchronously()
