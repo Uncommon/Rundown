@@ -35,7 +35,7 @@ public struct SharedScope: Testing.TestTrait, Testing.SuiteTrait, Testing.TestSc
                            TraitProbeCore.AsyncScopeTrait {
   public init() {}
 
-  public func provideScope(for context: TraitContext, performing body: AsyncBody) async throws {
+  public func provideScope(performing body: AsyncBody) async throws {
     try await withBinding(performing: body)
   }
 
@@ -56,29 +56,4 @@ public extension Testing.Trait where Self == Testing.ConditionTrait {
     .enabled(if: true,
              sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column))
   }
-}
-
-// Checked conversion for already-erased values. Acceptance guarantees only a
-// native marker conformance; call-type preflight remains separate.
-public struct UnsupportedTestingTraits: Error {
-  public let positions: [Int]
-  public let typeNames: [String]
-}
-
-public func checkedTraits(_ traits: [any Testing.Trait]) throws -> [any TraitProbeCore.Trait] {
-  var converted: [any TraitProbeCore.Trait] = []
-  var positions: [Int] = []
-  var typeNames: [String] = []
-  for (index, trait) in traits.enumerated() {
-    guard let native = trait as? any TraitProbeCore.Trait
-    else {
-      positions.append(index)
-      typeNames.append(String(reflecting: type(of: trait)))
-      continue
-    }
-    converted.append(native)
-  }
-  guard positions.isEmpty
-  else { throw UnsupportedTestingTraits(positions: positions, typeNames: typeNames) }
-  return converted
 }

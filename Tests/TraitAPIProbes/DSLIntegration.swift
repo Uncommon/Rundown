@@ -2,14 +2,12 @@
 // conformance is installed; this module is emitted only into the probe scratch.
 import Rundown
 import Testing
-import TraitProbeCore
 import TraitProbeIntegration
 
 extension Testing.ConditionTrait: Rundown.Trait {}
 extension TraitProbeIntegration.SharedCondition: Rundown.Trait {}
-extension TraitProbeIntegration.SharedScope: Rundown.Trait {}
 
-public struct DSLCondition: Rundown.Trait, TraitProbeCore.SyncConditionTrait {
+public struct DSLCondition: Rundown.SyncConditionTrait {
   private let predicate: @Sendable () throws -> Bool
 
   public init(_ predicate: @escaping @Sendable () throws -> Bool) {
@@ -19,7 +17,7 @@ public struct DSLCondition: Rundown.Trait, TraitProbeCore.SyncConditionTrait {
   public func evaluateSynchronously() throws -> Bool { try predicate() }
 }
 
-public struct DSLAsyncCondition: Rundown.Trait, TraitProbeCore.AsyncConditionTrait {
+public struct DSLAsyncCondition: Rundown.AsyncConditionTrait {
   private let predicate: @Sendable () async throws -> Bool
 
   public init(_ predicate: @escaping @Sendable () async throws -> Bool) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile isolated T0 signatures with the selected Xcode; no SwiftPM resolution."""
+"""Check trait APIs and condition decisions with the selected Xcode; no SwiftPM resolution."""
 
 import argparse
 import os
@@ -66,11 +66,16 @@ def main():
                   "-module-cache-path", str(output / "cache"),
                   "-target", f"{platform.machine()}-apple-macosx15.0", "-I", str(output)]
         testing = ["-F", str(frameworks)]
-        for module, sources, extra in [("TraitProbeCore", ["Core.swift", "Lifecycle.swift"], []),
-                                       ("TraitProbeIntegration", ["Integration.swift"], testing)]:
+        # Use the actual retained API declarations, not a shadow protocol hierarchy.
+        production = root.parents[1] / "Sources/Rundown"
+        core_sources = [production / name for name in
+                        ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/ConditionTraits.swift")]
+        core_sources += [root / name for name in ("Core.swift", "ScopeSignatures.swift", "Lifecycle.swift")]
+        for module, sources, extra in [("TraitProbeCore", core_sources, []),
+                                       ("TraitProbeIntegration", [root / "Integration.swift"], testing)]:
             run(common + ["-package-name", "RundownTraitAPIProbes"] + extra +
                 ["-parse-as-library", "-whole-module-optimization", "-emit-module", "-emit-object",
-                 "-module-name", module] + [str(root / source) for source in sources] +
+                 "-module-name", module] + [str(source) for source in sources] +
                 ["-emit-module-path", str(output / f"{module}.swiftmodule"),
                  "-o", str(output / f"{module}.o")])
             print(f"PASS: {module} compiles", flush=True)

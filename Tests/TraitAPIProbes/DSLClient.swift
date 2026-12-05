@@ -17,10 +17,10 @@ func globalSyncGroup() -> ExampleGroup<SyncCall> {
 func globalAsyncGroup() -> ExampleGroup<AsyncCall> {
   describe("global async", .enabled { true }, Testing.ConditionTrait.requiresService) {
     aroundEach(.enabled { true }) { inner in
-      try await SharedScope().provideScope(for: makeProbeContexts(for: SharedScope())[1], performing: inner)
+      try await SharedScope().provideScope(performing: inner)
     }
     beforeEach("setup", .enabled { true }) { await Task.yield() }
-    it("accepts native shorthand", .enabled(if: true), SharedScope()) { await Task.yield() }
+    it("accepts native shorthand", .enabled(if: true), SharedCondition()) { await Task.yield() }
     afterEach("cleanup", .enabled { true }) { await Task.yield() }
   }
 }
@@ -63,7 +63,7 @@ struct HostedClient: SwiftTestingSuite {
 
   func asyncSpec() async throws {
     try await spec {
-      it("accepts shared traits", .enabled { true }, SharedCondition(), SharedScope()) { await Task.yield() }
+      it("accepts shared traits", .enabled { true }, SharedCondition()) { await Task.yield() }
     }
   }
 }

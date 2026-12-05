@@ -1,6 +1,6 @@
-// A sequential reference model for T0's agreed lifecycle, not a replacement
-// for NodeTraversal. Production selection, reporting and discovery need their
-// own integration tests when traits are implemented.
+// A condition-only reference model, not a replacement for NodeTraversal.
+// Models hooks and fixtures, with one decision per attachment/run. Real host
+// cancellation, reporting and discovery require production integration tests.
 import Foundation
 
 private final class Trace: @unchecked Sendable {
@@ -31,31 +31,53 @@ private struct Gate: SyncConditionTrait {
   }
 }
 
-private struct Wrapper: AsyncScopeTrait {
-  let name: String
-  let trace: Trace
-  var failsOnEntry = false
-  var failsOnExit = false
+// A small single-flight sketch. It is deliberately independent of tree IDs,
+// trait values, and reporter state; production cancellation policy is T2 work.
+private actor Decision {
+  let condition: any AsyncConditionTrait
+  private var task: Task<Bool, any Error>?
 
-  func provideScope(for context: TraitContext, performing body: AsyncBody) async throws {
-    trace.note("scope+:\(name)")
-    if failsOnEntry { throw ModelError.expected }
-    do { try await body() }
-    catch {
-      trace.note("scope-:\(name)")
-      throw error
+  init(_ condition: any AsyncConditionTrait) { self.condition = condition }
+
+  func evaluate(mode: Execution) async throws -> Bool {
+    if let task { return try await task.value }
+
+    let condition = condition
+    let task = Task {
+      if mode == .sync, let sync = condition as? any SyncConditionTrait {
+        return try sync.evaluateSynchronously()
+      }
+      return try await condition.evaluate()
     }
-    trace.note("scope-:\(name)")
-    if failsOnExit { throw ModelError.expected }
+
+    self.task = task
+    return try await task.value
   }
 }
 
+private func decisions(for traits: [any Trait]) -> [Decision] {
+  traits.compactMap { ($0 as? any AsyncConditionTrait).map { Decision($0) } }
+}
+
 private struct Hook: Sendable {
+  enum Phase: Sendable {
+    case beforeAll, aroundEach, beforeEach, afterEach
+    case aroundEachPeer, beforeEachPeer, afterEachPeer, afterAll
+  }
+
   let name: String
-  let phase: TraitElement.HookKind
+  let phase: Phase
   var traits: [any Trait] = []
   var action: AsyncBody = {}
   var selected = true
+  var conditions: [Decision] = []
+
+  func preparing() -> Self {
+    var hook = self
+
+    hook.conditions = decisions(for: traits)
+    return hook
+  }
 }
 
 private struct Node: Sendable {
@@ -69,6 +91,18 @@ private struct Node: Sendable {
   var focused = false
   var excluded = false
   var selected = true
+  var conditions: [Decision] = []
+
+  // New decision objects belong to this run, even when declarations or trait
+  // values are reused. Inherited hooks retain these objects when copied.
+  func preparing() -> Self {
+    var node = self
+
+    node.conditions = decisions(for: traits)
+    node.hooks = hooks.map { $0.preparing() }
+    node.children = children.map { $0.preparing() }
+    return node
+  }
 
   var contributesFocus: Bool {
     !excluded && (focused || children.contains { $0.contributesFocus })
@@ -97,79 +131,68 @@ private struct EachHooks: Sendable {
 
 private struct Model: Sendable {
   let trace: Trace
-  let mode: TraitContext.Execution
-  private let runID = UUID()
+  let mode: Execution
 
   func run(_ declaration: Node) async throws {
-    let root = declaration.selecting()
+    let root = declaration.selecting().preparing()
     try validate(root)
-    await enter(root, path: [], peers: [], inherited: .init())
+    await enter(root, peers: [], inherited: .init())
   }
 
   // Inspect all structurally selected capabilities before any user gate/setup.
-  // A dynamic false group gate cannot hide an incompatible cleanup capability.
+  // A false group gate cannot hide an incompatible cleanup capability.
   private func validate(_ node: Node) throws {
     guard node.selected else { return }
     for trait in node.traits + node.hooks.filter(\.selected).flatMap(\.traits) {
       if mode == .sync && trait is any AsyncConditionTrait && !(trait is any SyncConditionTrait) {
         throw ModelError.incompatible
       }
-      if trait is any ScopeTrait {
-        if mode == .sync && !(trait is any SyncScopeTrait) { throw ModelError.incompatible }
-        if mode == .async && !(trait is any AsyncScopeTrait) { throw ModelError.incompatible }
-      }
     }
     for child in node.children { try validate(child) }
   }
 
-  private func enabled(_ traits: [any Trait]) async throws -> Bool {
-    for trait in traits {
-      if mode == .sync, let condition = trait as? any SyncConditionTrait {
-        if try !condition.evaluateSynchronously() { return false }
-      }
-      else if let condition = trait as? any AsyncConditionTrait {
-        if try await !condition.evaluate() { return false }
-      }
+  private func enabled(_ conditions: [Decision]) async throws -> Bool {
+    for condition in conditions {
+      if try await !condition.evaluate(mode: mode) { return false }
     }
     return true
   }
 
-  private func enter(_ node: Node, path: [Int], peers: [Hook], inherited: EachHooks) async {
+  private func enter(_ node: Node, peers: [Hook], inherited: EachHooks) async {
     guard node.selected, !node.group || node.children.contains(where: \.selected)
     else { return }
     do {
-      guard try await enabled(node.traits)
+      guard try await enabled(node.conditions)
       else {
         trace.note("disabled:\(node.name)")
         return
       }
-      try await scopes(node, path: path, from: 0) {
-        try await around(peers.filter { $0.phase == .aroundEachPeer }) {
-          try await lifecycle(before: peers.filter { $0.phase == .beforeEachPeer },
-                              after: peers.filter { $0.phase == .afterEachPeer }) {
-            if node.group {
-              let each = inherited.including(node.hooks)
-              try await lifecycle(before: node.hooks.filter { $0.phase == .beforeAll },
-                                  after: node.hooks.filter { $0.phase == .afterAll }) {
-                for (index, child) in node.children.enumerated() {
-                  await enter(child, path: path + [index], peers: node.hooks, inherited: each)
-                }
+      try await around(peers.filter { $0.phase == .aroundEachPeer }) {
+        try await lifecycle(before: peers.filter { $0.phase == .beforeEachPeer },
+                            after: peers.filter { $0.phase == .afterEachPeer }) {
+          if node.group {
+            let each = inherited.including(node.hooks)
+
+            try await lifecycle(before: node.hooks.filter { $0.phase == .beforeAll },
+                                after: node.hooks.filter { $0.phase == .afterAll }) {
+              for child in node.children {
+                await enter(child, peers: node.hooks, inherited: each)
               }
             }
-            else {
-              try await around(inherited.around) {
-                try await lifecycle(before: inherited.before, after: inherited.after) {
-                  if node.fixture { trace.note("fixture+:\(node.name)") }
-                  do {
-                    trace.note("body:\(node.name)")
-                    try await node.body()
-                  }
-                  catch {
-                    if node.fixture { trace.note("fixture-:\(node.name)") }
-                    throw error
-                  }
-                  if node.fixture { trace.note("fixture-:\(node.name)") }
+          }
+          else {
+            try await around(inherited.around) {
+              try await lifecycle(before: inherited.before, after: inherited.after) {
+                if node.fixture { trace.note("fixture+:\(node.name)") }
+                do {
+                  trace.note("body:\(node.name)")
+                  try await node.body()
                 }
+                catch {
+                  if node.fixture { trace.note("fixture-:\(node.name)") }
+                  throw error
+                }
+                if node.fixture { trace.note("fixture-:\(node.name)") }
               }
             }
           }
@@ -179,33 +202,9 @@ private struct Model: Sendable {
     catch { trace.note("failure:\(node.name)") }
   }
 
-  private func scopes(_ node: Node, path: [Int], from index: Int, body: AsyncBody) async throws {
-    guard index < node.traits.count
-    else { return try await body() }
-    precondition(mode == .async || !(node.traits[index] is any ScopeTrait),
-                 "This async reference driver only models sync condition/preflight paths; typed sync scopes are probed separately")
-    guard let scope = node.traits[index] as? any AsyncScopeTrait
-    else { return try await scopes(node, path: path, from: index + 1, body: body) }
-    let element = TraitElement(id: .init(runID: runID, position: path.map { .child($0) }),
-                               kind: node.group ? .group : .example, name: node.name,
-                               path: [node.name], declarationLocation: nil)
-    let attachments = node.traits.enumerated().map {
-      TraitAttachment(id: .init(elementID: element.id, ordinal: $0.offset), trait: $0.element,
-                      origin: element, ordinal: $0.offset)
-    }
-    let context = TraitContext(element: element, lifecycleElement: element, path: element.path,
-                               execution: mode, isolation: .nonisolated, attachment: attachments[index],
-                               declaredTraits: attachments, effectiveTraits: attachments)
-    guard scope.providesScope(for: context)
-    else { return try await scopes(node, path: path, from: index + 1, body: body) }
-    try await scope.provideScope(for: context) {
-      try await scopes(node, path: path, from: index + 1, body: body)
-    }
-  }
-
   private func hook(_ hook: Hook) async throws {
     guard hook.selected else { return }
-    guard try await enabled(hook.traits)
+    guard try await enabled(hook.conditions)
     else {
       trace.note("omitted:\(hook.name)")
       return
@@ -232,7 +231,7 @@ private struct Model: Sendable {
     guard index < hooks.count else { return try await body() }
     let hook = hooks[index]
     guard hook.selected else { return try await around(hooks, from: index + 1, body: body) }
-    guard try await enabled(hook.traits)
+    guard try await enabled(hook.conditions)
     else {
       trace.note("omitted:\(hook.name)")
       return try await around(hooks, from: index + 1, body: body)
@@ -250,7 +249,7 @@ private struct Model: Sendable {
 public func checkLifecycleProbes(importedCondition: any Trait) async throws {
   let trace = Trace()
   let root = Node(name: "root", group: true,
-                  traits: [Gate(name: "root", trace: trace), Wrapper(name: "root", trace: trace)],
+                  traits: [Gate(name: "root", trace: trace)],
                   hooks: [Hook(name: "root.setup", phase: .beforeAll),
                           Hook(name: "root.each", phase: .aroundEach),
                           Hook(name: "root.before", phase: .beforeEach),
@@ -260,32 +259,33 @@ public func checkLifecycleProbes(importedCondition: any Trait) async throws {
                           Hook(name: "root.peer.after", phase: .afterEachPeer),
                           Hook(name: "root.cleanup", phase: .afterAll)],
                   children: [Node(name: "inner", group: true,
-                                  traits: [Gate(name: "inner", trace: trace), Wrapper(name: "inner", trace: trace)],
+                                  traits: [Gate(name: "inner", trace: trace)],
                                   hooks: [Hook(name: "inner.setup", phase: .beforeAll),
                                           Hook(name: "inner.cleanup", phase: .afterAll)],
                                   children: [Node(name: "leaf",
-                                                  traits: [Gate(name: "leaf", trace: trace), Wrapper(name: "leaf", trace: trace)],
+                                                  traits: [Gate(name: "leaf", trace: trace)],
                                                   fixture: true)])])
-  let expected = ["gate:root", "scope+:root", "hook:root.setup", "gate:inner", "scope+:inner",
-                  "around+:root.peer", "hook:root.peer.before", "hook:inner.setup", "gate:leaf",
-                  "scope+:leaf", "around+:root.each", "hook:root.before", "fixture+:leaf", "body:leaf",
-                  "fixture-:leaf", "hook:root.after", "around-:root.each", "scope-:leaf",
-                  "hook:inner.cleanup", "hook:root.peer.after", "around-:root.peer", "scope-:inner",
-                  "hook:root.cleanup", "scope-:root"]
-  try await Model(trace: trace, mode: .async).run(root)
-  precondition(trace.events == expected, "Unexpected full-lifecycle trace: \(trace.events)")
-  try await Model(trace: trace, mode: .async).run(root)
+  let expected = ["gate:root", "hook:root.setup", "gate:inner", "around+:root.peer",
+                  "hook:root.peer.before", "hook:inner.setup", "gate:leaf", "around+:root.each",
+                  "hook:root.before", "fixture+:leaf", "body:leaf", "fixture-:leaf", "hook:root.after",
+                  "around-:root.each", "hook:inner.cleanup", "hook:root.peer.after",
+                  "around-:root.peer", "hook:root.cleanup"]
+  let model = Model(trace: trace, mode: .async)
+
+  try await model.run(root)
+  precondition(trace.events == expected, "Unexpected lifecycle trace: \(trace.events)")
+  try await model.run(root)
   precondition(trace.events == expected + expected, "Gate state escaped its run")
-  print("PASS: nested gate/scope/peer/fixture lifecycle trace and repeated runs")
+  print("PASS: nested gate/peer/fixture lifecycle trace and fresh decisions on repeated runs")
   print("TRACE: " + expected.joined(separator: " -> "))
 
   let reused = Trace()
   let sharedGate = Gate(name: "shared", trace: reused)
   let sharedTree = Node(name: "root", group: true,
-                         children: [Node(name: "one", group: true, traits: [sharedGate], children: [Node(name: "one.leaf")]),
+                         children: [Node(name: "one", group: true, traits: [sharedGate, sharedGate], children: [Node(name: "one.leaf")]),
                                     Node(name: "two", group: true, traits: [sharedGate], children: [Node(name: "two.leaf")])])
   try await Model(trace: reused, mode: .async).run(sharedTree)
-  precondition(reused.count("gate:shared") == 2)
+  precondition(reused.count("gate:shared") == 3, "Repeated values are separate attachments")
 
   let disabled = Trace()
   let disabledTree = Node(name: "root", group: true,
@@ -329,14 +329,44 @@ public func checkLifecycleProbes(importedCondition: any Trait) async throws {
                               Hook(name: "off.around", phase: .aroundEach, traits: [Gate(name: "around.off", trace: hooks, enabled: false)]),
                               Hook(name: "on.around", phase: .aroundEach, traits: [Gate(name: "around.on", trace: hooks)])],
                       children: [Node(name: "one"), Node(name: "two")])
-  try await Model(trace: hooks, mode: .async).run(hookTree)
-  for gate in ["setup", "cleanup", "peer.off", "around.off", "around.on"] { precondition(hooks.count("gate:\(gate)") == 2) }
+  let hookModel = Model(trace: hooks, mode: .async)
+
+  try await hookModel.run(hookTree)
+  for gate in ["setup", "cleanup", "peer.off", "around.off", "around.on"] { precondition(hooks.count("gate:\(gate)") == 1) }
   for hook in ["off.setup", "off.cleanup"] { precondition(hooks.count("hook:\(hook)") == 0) }
   for hook in ["remaining.setup", "independent.cleanup", "remaining.cleanup"] { precondition(hooks.count("hook:\(hook)") == 2) }
   precondition(hooks.count("around+:off.around") == 0 && hooks.count("body:two") == 1)
   precondition(hooks.count("around+:off.peer") == 0)
   precondition(hooks.count("around+:on.around") == 2 && hooks.count("around-:on.around") == 2)
-  print("PASS: independently disabled hooks and once-per-invocation around-wrapper gates")
+  try await hookModel.run(hookTree)
+  for gate in ["setup", "cleanup", "peer.off", "around.off", "around.on"] { precondition(hooks.count("gate:\(gate)") == 2) }
+  precondition(hooks.count("around+:on.around") == 4 && hooks.count("around-:on.around") == 4)
+  print("PASS: hook-local disabling, around-wrapper pass-through, and one hook decision per run")
+
+  let hookDuplicates = Trace()
+  let sharedHook = Hook(name: "shared", phase: .beforeEach,
+                        traits: [Gate(name: "hook", trace: hookDuplicates)])
+  let duplicateTree = Node(name: "root", group: true, hooks: [sharedHook, sharedHook],
+                           children: [Node(name: "one"), Node(name: "two")])
+
+  try await Model(trace: hookDuplicates, mode: .async).run(duplicateTree)
+  precondition(hookDuplicates.count("gate:hook") == 2 && hookDuplicates.count("hook:shared") == 4)
+
+  for result in [true, false] {
+    let concurrent = Trace()
+    let decision = Decision(AsyncCondition {
+      concurrent.note("evaluation")
+      await Task.yield()
+      return result
+    })
+
+    try await withThrowingTaskGroup(of: Bool.self) { group in
+      for _ in 0..<8 { group.addTask { try await decision.evaluate(mode: .async) } }
+      for try await value in group { precondition(value == result) }
+    }
+    precondition(concurrent.count("evaluation") == 1)
+  }
+  print("PASS: distinct hook attachments and concurrent sharing of true/false decisions")
 
   let preflight = Trace()
   let incompatible = Node(name: "root", group: true,
@@ -356,16 +386,14 @@ public func checkLifecycleProbes(importedCondition: any Trait) async throws {
   let failing = Node(name: "root", group: true,
                       hooks: [Hook(name: "root.cleanup", phase: .afterAll), Hook(name: "example.cleanup", phase: .afterEach)],
                       children: [Node(name: "gate.error", traits: [Gate(name: "error", trace: failures, fails: true)]),
-                                 Node(name: "entry.error", traits: [Wrapper(name: "entry", trace: failures, failsOnEntry: true)]),
-                                 Node(name: "body.error", traits: [Wrapper(name: "body", trace: failures)],
-                                      body: { throw ModelError.expected }, fixture: true),
-                                 Node(name: "exit.error", traits: [Wrapper(name: "exit", trace: failures, failsOnExit: true)]),
+                                 Node(name: "body.error", body: { throw ModelError.expected }, fixture: true),
                                  Node(name: "sibling")])
+
   try await Model(trace: failures, mode: .async).run(failing)
-  for name in ["gate.error", "entry.error", "body.error", "exit.error"] { precondition(failures.count("failure:\(name)") == 1) }
-  precondition(failures.count("body:gate.error") == 0 && failures.count("body:entry.error") == 0)
-  precondition(failures.count("fixture-:body.error") == 1 && failures.count("scope-:body") == 1)
-  precondition(failures.count("hook:example.cleanup") == 3 && failures.count("hook:root.cleanup") == 1)
+  for name in ["gate.error", "body.error"] { precondition(failures.count("failure:\(name)") == 1) }
+  precondition(failures.count("body:gate.error") == 0)
+  precondition(failures.count("fixture-:body.error") == 1)
+  precondition(failures.count("hook:example.cleanup") == 2 && failures.count("hook:root.cleanup") == 1)
   precondition(failures.count("body:sibling") == 1)
-  print("PASS: gate/scope/body failures, cleanup, and sibling continuation")
+  print("PASS: gate/body failures, cleanup, and sibling continuation")
 }
