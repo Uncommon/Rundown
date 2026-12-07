@@ -4,6 +4,9 @@
 /// run. Rundown may evaluate a condition multiple times or concurrently;
 /// evaluation count and timing are unspecified.
 ///
+/// Synchronous runs reject selected conditions that do not also conform to
+/// `SyncConditionTrait` before evaluating predicates or starting setup.
+///
 /// Evaluation should not perform setup or mutate test state.
 public protocol AsyncConditionTrait: Trait {
   /// Returns whether the attached element can run. A false result disables only

@@ -38,7 +38,7 @@ extension ExampleNode {
     else { return }
     await checkCanRun()
     try await runInRootScope(reporter) {
-      guard try await validateAsyncComposition(reporter)
+      guard try await validateComposition(reporter)
       else { return }
       guard !reporter.shouldStop,
             try handleConditionGate(await conditionGate(), reporter)
@@ -472,7 +472,7 @@ extension ExampleNode {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
     try await runInRootScope(reporter) {
-      guard try await validateAsyncComposition(reporter)
+      guard try await validateComposition(reporter)
       else { return }
       try await withGroupHooks(reporter) {
         // Each generated case enters its own traversal and path.
@@ -547,7 +547,7 @@ extension ExampleNode {
 extension ExampleNode {
   /// Reject incompatible selected wrappers before any setup, examples, or
   /// fixtures run. Report at the wrapper's declaration, with its full path.
-  fileprivate func validateAsyncComposition(_ reporter: any Reporter) async throws -> Bool {
+  fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
     guard let conflict = firstSynchronousAroundHook()
@@ -561,8 +561,25 @@ extension ExampleNode {
     return false
   }
 
-  // Sync traversal can run sync wrappers and needs no composition check.
-  fileprivate func validateAsyncComposition(_ reporter: any Reporter) throws -> Bool { true }
+  /// Sync runs inspect the selected tree before evaluating any predicates or
+  /// entering setup, including conditions on cleanup hooks.
+  fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
+    guard !reporter.shouldStop
+    else { return false }
+    guard let conflict = firstAsyncOnlyCondition()
+    else { return true }
+
+    let target = conflict.node
+    let error = AsynchronousConditionError(path: (conflict.ancestors + [target]).map(\.description))
+    let path = conflict.ancestors + (target.isAroundHook ? [] : [target])
+    let decision = ExampleRunner.$elementStack.withValue(path) {
+      reporter.report(error, kind: .failure, at: target,
+                      sourceLocation: conflict.sourceLocation ?? target.declarationLocation)
+    }
+
+    if decision == .propagate { throw error }
+    return false
+  }
 
   /// Async: any group can run from anywhere, because main-actor bodies are
   /// awaited.

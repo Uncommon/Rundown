@@ -26,6 +26,31 @@ extension ExampleNode {
     }
     return .enabled
   }
+
+  /// Inspect capabilities, not predicate results. Disabled gates cannot conceal
+  /// an incompatible selected descendant or cleanup hook.
+  func firstAsyncOnlyCondition(under ancestors: [ExampleNode] = [])
+    -> (node: ExampleNode, ancestors: [ExampleNode], sourceLocation: DeclarationLocation?)? {
+    guard isSelected
+    else { return nil }
+    for condition in conditions where !(condition is any SyncConditionTrait) {
+      return (self, ancestors, (condition as? any MetadataTrait)?.traitMetadata.sourceLocation)
+    }
+    guard isGroup, !selectedChildren.isEmpty
+    else { return nil }
+
+    let ancestors = ancestors + [self]
+
+    for kind in HookKind.allCases {
+      for hook in selectedHooks(kind) {
+        if let conflict = hook.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+      }
+    }
+    for child in selectedChildren {
+      if let conflict = child.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+    }
+    return nil
+  }
 }
 
 private func evaluate(condition: any AsyncConditionTrait) async throws -> Bool {
