@@ -9,6 +9,7 @@ public protocol AsyncConditionTrait: Trait {
   /// Returns whether the attached element can run. A false result disables only
   /// that target; a thrown error is a failure rather than a disabled result.
   /// A group decision gates its subtree; disabling a hook omits only that hook.
+  /// Available reasons and locations are logged when an element is disabled.
   func evaluate() async throws -> Bool
 }
 

@@ -132,43 +132,53 @@ extension ExampleNode {
     guard !conditions.isEmpty
     else { return true }
 
-    var gate = ConditionGate.enabled
-    await withPath { gate = await conditionGate() }
-    guard case .failed = gate
-    else { return try handleConditionGate(gate, reporter) }
-
+    var enabled = false
     var propagated: (any Error)?
     await withPath {
+      let gate = await conditionGate()
       let report: () async -> Void = {
-        do { _ = try handleConditionGate(gate, reporter) }
+        do { enabled = try handleConditionGate(gate, reporter) }
         catch { propagated = error }
       }
 
-      await reporter.scope(for: self, report)
+      if case .failed = gate { await reporter.scope(for: self, report) }
+      else { await report() }
     }
     if let propagated { throw propagated }
-    return false
+    return enabled
   }
 
   /// False conditions are local omissions, never host skip/cancellation errors.
-  /// More detailed trait metadata attribution belongs to reporter integration.
   fileprivate func handleConditionGate(_ gate: ConditionGate, _ reporter: any Reporter) throws -> Bool {
     switch gate {
       case .enabled:
         return true
-      case .disabled:
+      case .disabled(let metadata):
+        reporter.disabled(metadata, at: self)
         return false
-      case .failed(let error):
-        if case .failed(let propagated?) = outcomeOfConditionError(error, reporter) { throw propagated }
+      case .failed(let error, let sourceLocation):
+        if case .failed(let propagated?) = outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
         return false
     }
   }
 
-  private func outcomeOfConditionError(_ error: any Error, _ reporter: any Reporter) -> Outcome {
-    guard !reporter.shouldStop, reporter.classify(error) != .alreadyReported
+  private func outcomeOfConditionError(_ error: any Error, _ sourceLocation: DeclarationLocation?,
+                                       _ reporter: any Reporter) -> Outcome {
+    let kind = reporter.classify(error)
+    guard kind != .alreadyReported
     else { return .failed(nil) }
 
-    let decision = reporter.report(error, kind: .failure, at: self)
+    if reporter.shouldStop {
+      // Let the host share cancellation observed by a child with the rest of
+      // the run. A skip from an active predicate remains a condition failure.
+      if kind == .skip {
+        _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
+      }
+      return .failed(nil)
+    }
+
+    let decision = reporter.report(error, kind: .failure, at: self,
+                                   sourceLocation: sourceLocation ?? declarationLocation)
 
     return .failed(decision == .propagate ? error : nil)
   }
@@ -320,11 +330,12 @@ extension ExampleNode {
         if case .hook = kind {
           switch await conditionGate() {
             case .enabled: break
-            case .disabled:
+            case .disabled(let metadata):
+              reporter.disabled(metadata, at: self)
               // A skipped outcome would abandon setup rather than omit one hook.
               return
-            case .failed(let error):
-              outcome = outcomeOfConditionError(error, reporter)
+            case .failed(let error, let sourceLocation):
+              outcome = outcomeOfConditionError(error, sourceLocation, reporter)
               return
           }
         }
@@ -409,10 +420,11 @@ extension ExampleNode {
       await hook.withPath { gate = await hook.conditionGate() }
       switch gate {
         case .enabled: break
-        case .disabled:
+        case .disabled(let metadata):
+          reporter.disabled(metadata, at: hook)
           return try await runAround(hooks.dropFirst(), reporter, inner: inner)
-        case .failed(let error):
-          if case .failed(let propagated?) = hook.outcomeOfConditionError(error, reporter) { throw propagated }
+        case .failed(let error, let sourceLocation):
+          if case .failed(let propagated?) = hook.outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
           return
       }
     }

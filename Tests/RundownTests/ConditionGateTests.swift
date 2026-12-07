@@ -42,8 +42,9 @@ private struct AsyncGateReporter: Reporter {
 
   func classify(_ error: any Error) -> ErrorKind { base.classify(error) }
 
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
-    base.report(error, kind: kind, at: node)
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
+    base.report(error, kind: kind, at: node, sourceLocation: sourceLocation)
   }
 }
 
@@ -77,7 +78,7 @@ final class ConditionGateTests: XCTestCase {
       it("provides a selected example") {}
     }
 
-    guard case .failed(let error) = group.node.conditionGate()
+    guard case .failed(let error, _) = group.node.conditionGate()
     else { return XCTFail("Expected the throwing condition") }
     XCTAssertEqual(error as? TestError, .init(id: 7))
     XCTAssertEqual(log.wrappedValue, ["gate:failure"])

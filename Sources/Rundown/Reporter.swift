@@ -38,7 +38,13 @@ package protocol Reporter: Sendable {
   ///
   /// This is also where a reporter logs a skip. The traversal ignores the
   /// returned decision for skips.
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision
+  /// `sourceLocation` identifies the condition when its evaluation threw an
+  /// error; ordinary body failures use the node's declaration.
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision
+
+  /// Reports local disabling without cancelling or skipping the host test.
+  func disabled(_ metadata: TraitMetadata, at node: ExampleNode)
 
   /// Whether groups with the `.concurrent` trait run their children at once.
   /// If not, the trait is ignored and they run one after another. The XCTest
@@ -52,6 +58,21 @@ package protocol Reporter: Sendable {
 }
 
 extension Reporter {
+  package func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+    report(error, kind: kind, at: node, sourceLocation: node.declarationLocation)
+  }
+
+  package func disabled(_ metadata: TraitMetadata, at node: ExampleNode) {
+    var path = ExampleRunner.current?.path ?? []
+    if path.isEmpty || node.isAroundHook { path.append(node.description) }
+
+    let reason = metadata.comments.isEmpty ? "" : ": " + metadata.comments.joined(separator: "; ")
+    let location = metadata.sourceLocation ?? node.declarationLocation
+    let origin = location.map { " (\($0.filePath):\($0.line):\($0.column))" } ?? ""
+
+    ExampleRunner.logger.info("Disabled \"\(path.joined(separator: ", "), privacy: .public)\"\(reason, privacy: .public)\(origin, privacy: .public)")
+  }
+
   package var allowsConcurrency: Bool { true }
   package var shouldStop: Bool { false }
 }
@@ -89,7 +110,8 @@ struct PlainReporter: Reporter {
 
   func classify(_ error: any Error) -> ErrorKind { .failure }
 
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
     .propagate
   }
 }

@@ -1,8 +1,8 @@
 /// The result of evaluating a selected target's conditions.
 enum ConditionGate: Sendable {
   case enabled
-  case disabled
-  case failed(any Error)
+  case disabled(TraitMetadata)
+  case failed(any Error, sourceLocation: DeclarationLocation?)
 }
 
 extension ExampleNode {
@@ -18,9 +18,11 @@ extension ExampleNode {
   func conditionGate() async -> ConditionGate {
     for condition in conditions {
       do {
-        if try await !evaluate(condition: condition) { return .disabled }
+        if try await !evaluate(condition: condition) {
+          return .disabled((condition as? any MetadataTrait)?.traitMetadata ?? .init())
+        }
       }
-      catch { return .failed(error) }
+      catch { return .failed(error, sourceLocation: (condition as? any MetadataTrait)?.traitMetadata.sourceLocation) }
     }
     return .enabled
   }

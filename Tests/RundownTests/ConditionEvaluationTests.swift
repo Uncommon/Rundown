@@ -187,7 +187,7 @@ final class ConditionEvaluationTests: XCTestCase {
     // Force the sync overload from a non-async helper.
     func checkSync(_ hook: ExampleNode) {
       for _ in 0..<3 {
-        guard case .failed(let error) = hook.conditionGate()
+        guard case .failed(let error, _) = hook.conditionGate()
         else { return XCTFail("Expected the original sync error") }
         XCTAssertEqual(error as? TestError, .init(id: 7))
       }
@@ -196,7 +196,7 @@ final class ConditionEvaluationTests: XCTestCase {
     await withTaskGroup(of: ConditionGate.self) { group in
       for _ in 0..<8 { group.addTask { await asyncHook.conditionGate() } }
       for await gate in group {
-        guard case .failed(let error) = gate
+        guard case .failed(let error, _) = gate
         else { XCTFail("Expected the original async error"); continue }
         XCTAssertEqual(error as? TestError, .init(id: 9))
       }
