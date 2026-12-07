@@ -84,7 +84,7 @@ extension ExampleNode {
 
   /// What happened to a node that ran in its own scope
   fileprivate enum Outcome {
-    /// Ran to completion with no issues
+    /// Finished without issues, including an omitted disabled hook
     case completed
     /// A skip, in a place where a skip is not a failure
     case skipped
@@ -159,11 +159,18 @@ extension ExampleNode {
       case .disabled:
         return false
       case .failed(let error):
-        guard !reporter.shouldStop, reporter.classify(error) != .alreadyReported
-        else { return false }
-        if reporter.report(error, kind: .failure, at: self) == .propagate { throw error }
+        if case .failed(let propagated?) = outcomeOfConditionError(error, reporter) { throw propagated }
         return false
     }
+  }
+
+  private func outcomeOfConditionError(_ error: any Error, _ reporter: any Reporter) -> Outcome {
+    guard !reporter.shouldStop, reporter.classify(error) != .alreadyReported
+    else { return .failed(nil) }
+
+    let decision = reporter.report(error, kind: .failure, at: self)
+
+    return .failed(decision == .propagate ? error : nil)
   }
 
   @DeAsyncRD
@@ -310,6 +317,17 @@ extension ExampleNode {
 
     await withPath {
       await reporter.scope(for: self) {
+        if case .hook = kind {
+          switch await conditionGate() {
+            case .enabled: break
+            case .disabled:
+              // A skipped outcome would abandon setup rather than omit one hook.
+              return
+            case .failed(let error):
+              outcome = outcomeOfConditionError(error, reporter)
+              return
+          }
+        }
         do {
           try await FixtureExecution.$shouldStop.withValue({ reporter.shouldStop }) {
             try await callBody()
@@ -385,6 +403,19 @@ extension ExampleNode {
     else { return }
     guard let hook = hooks.first
     else { return try await inner() }
+
+    if !hook.conditions.isEmpty {
+      var gate = ConditionGate.enabled
+      await hook.withPath { gate = await hook.conditionGate() }
+      switch gate {
+        case .enabled: break
+        case .disabled:
+          return try await runAround(hooks.dropFirst(), reporter, inner: inner)
+        case .failed(let error):
+          if case .failed(let propagated?) = hook.outcomeOfConditionError(error, reporter) { throw propagated }
+          return
+      }
+    }
 
     // The hook gets a callback that runs everything inside it. If that
     // callback throws, the error goes up through the hook's own code, which

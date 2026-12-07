@@ -151,14 +151,9 @@ final class ConditionEvaluationTests: XCTestCase {
         await Task.yield()
         return true
       }) {
-        // Hook omission is a later checkpoint. Explicitly request the current
-        // hook's gate here to exercise inherited value copies during traversal.
-        let hook = try XCTUnwrap(ExampleRunner.elementStack.last as? ExampleNode)
-        let gate = await hook.conditionGate()
-
-        XCTAssertTrue(matches(gate, true))
         counts.record("hook")
       }
+      beforeEach("disabled", .enabled { false }) { XCTFail("Disabled concurrent hook") }
       for branch in 0..<2 {
         context("branch \(branch)", .concurrent) {
           for example in 0..<4 {

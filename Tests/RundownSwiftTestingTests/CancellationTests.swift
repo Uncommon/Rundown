@@ -78,8 +78,9 @@ struct CancellationTests: SwiftTestingSuite {
           try Test.cancel("Fixture unavailable at \(path)")
         }
         it("never starts") { Issue.record("Started an example after cancellation") }
-        afterEach { events.withLock { $0.append("nested afterEach") } }
-        afterAll { events.withLock { $0.append("nested afterAll") } }
+        afterEach("disabled", .disabled()) { Issue.record("Disabled cleanup ran during cancellation") }
+        afterEach("enabled", .enabled(if: true)) { events.withLock { $0.append("nested afterEach") } }
+        afterAll("enabled", .enabled(if: true)) { events.withLock { $0.append("nested afterAll") } }
       }
       it("never starts either") { Issue.record("Started a sibling after cancellation") }
       afterEach { events.withLock { $0.append("root afterEach") } }
