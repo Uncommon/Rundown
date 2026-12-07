@@ -1,7 +1,10 @@
 /// A condition whose evaluation may suspend.
 ///
-/// It is expected that the condition's result will be constant for the duration
-/// of a testing run, and the result may be cached.
+/// The condition's result is expected to remain constant throughout a testing
+/// run. Rundown may evaluate a condition multiple times or concurrently;
+/// evaluation count and timing are unspecified.
+///
+/// Evaluation should not perform setup or mutate test state.
 public protocol AsyncConditionTrait: Trait {
   /// Returns whether the attached element can run. A false result disables only
   /// that target; a thrown error is a failure rather than a disabled result.

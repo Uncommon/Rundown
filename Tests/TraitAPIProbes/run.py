@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check trait APIs and condition decisions with the selected Xcode; no SwiftPM resolution."""
+"""Check trait APIs and condition evaluation with the selected Xcode; no SwiftPM resolution."""
 
 import argparse
 import os

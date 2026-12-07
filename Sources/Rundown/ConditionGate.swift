@@ -9,7 +9,7 @@ extension ExampleNode {
   /// Selection is already resolved. Keep original values, order, and duplicates;
   /// ancestor gates and hook conditions are handled at their own boundaries.
   var conditions: [any AsyncConditionTrait] {
-    guard isSelected, isGroup || isExample
+    guard isSelected
     else { return [] }
     return traits.compactMap { $0 as? any AsyncConditionTrait }
   }

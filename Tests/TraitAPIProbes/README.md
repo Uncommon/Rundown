@@ -40,7 +40,7 @@ The optional mode emits the full current Rundown sources when a macro executable
 | --- | --- |
 | Production API files / `TraitProbeCore` | Actual marker, condition protocols/factories, metadata, and source-location declarations |
 | `Core.swift` / `TraitProbeCore` | Fixture-only callback aliases and sync/async body overload sketches |
-| `Lifecycle.swift` / `TraitProbeCore` | Condition decisions and sequential hook/fixture lifecycle reference model |
+| `Lifecycle.swift` / `TraitProbeCore` | Direct condition evaluation and sequential hook/fixture lifecycle reference model |
 | `ScopeSignatures.swift` / `TraitProbeCore` | Small callback compatibility sketches for later T4 scope work; no target/context or selection policy |
 | `Integration.swift` / `TraitProbeIntegration` | Direct Testing condition conformance, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Condition dispatch, factory lookup, lifecycle scenarios, and callback isolation |
@@ -50,26 +50,26 @@ The optional mode emits the full current Rundown sources when a macro executable
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
-## Condition decisions and lifecycle
+## Condition evaluation and lifecycle
 
-Conditions are stable observational predicates. Each reached attachment has one decision per run, including a hook invoked for several examples. Reused trait values at different positions remain separate attachments. A new run creates fresh decisions, even when the same model and tree are reused. Selection and short-circuiting can leave an attachment unevaluated.
+Conditions are stable observational predicates. Rundown may evaluate a condition multiple times or concurrently; evaluation count and timing are unspecified. Repeated hook invocations can evaluate conditions independently. Selection and short-circuiting can leave a condition unevaluated.
 
-The model allocates a small decision object for each condition occurrence. Copies of an inherited hook share that occurrence's decision; no public identity or descriptor model is needed. A narrow actor/task sketch shares an in-progress evaluation. Concurrent requests test both true and false results; the tree traversal itself remains sequential. Trace counters are test instrumentation, not condition setup.
+The model evaluates the original condition values directly, without cached results, shared evaluation tasks, or tree preparation. Concurrent calls test stable true and false results; the tree traversal itself remains sequential. Trace counters are test instrumentation, not condition setup.
 
 The executable checks:
 
 - Nested group/example gates precede target-specific peer hooks, setup, and fixture creation; entered ancestor cleanup still runs.
-- Repeated hook invocations reuse decisions while hook bodies continue to run normally. Repeated runs start fresh, and duplicate trait/hook values retain separate declaration decisions.
+- Repeated hook invocations and repeated runs preserve stable results while hook bodies continue to run normally. Duplicate trait/hook values retain their declaration order.
 - Disabled setup/cleanup hooks omit only themselves. Disabled `aroundEach`/`aroundEachPeer` wrappers pass execution inward; enabled wrappers retain setup/cleanup balance.
 - Conditions short-circuit in declaration order. Excluded/unfocused nodes and disabled-group descendants are not evaluated. A disabled focused target does not change structural selection.
 - Synchronous preflight rejects selected async-only conditions, including cleanup, before user gates/setup. A false group predicate cannot conceal an incompatible selected capability.
 - Gate/body failures preserve entered fixture/ancestor cleanup and sibling continuation under the model's record-and-continue policy.
 
-This is not a test of new `NodeTraversal` behavior. It does not establish production cancellation semantics for the task sketch, real host reporting, hook-body skip policies, fully concurrent traversal, or experimental discovery ownership. T2 must test those paths in production. Scope entry/exit and scope ordering are deferred to T4 rather than modeled in a second runner.
+This is not a test of new `NodeTraversal` behavior. It does not establish production cancellation semantics, real host reporting, hook-body skip policies, fully concurrent traversal, or experimental discovery ownership. T2 must test those paths in production. Scope entry/exit and scope ordering are deferred to T4 rather than modeled in a second runner.
 
 ## Compile-time compatibility
 
-Concrete Testing conditions reuse the public `evaluate()` witness without a wrapper, while remaining async-only. Custom conditions can conform to both frameworks, and `traitMetadata` avoids a conflicting second `comments` requirement. A direct evaluator call is not cached by the capability protocols; run-owned reuse is modeled separately.
+Concrete Testing conditions reuse the public `evaluate()` witness without a wrapper, while remaining async-only. Custom conditions can conform to both frameworks, and `traitMetadata` avoids a conflicting second `comments` requirement. Neither the capability protocols nor the runner cache evaluation results.
 
 Fixture body overloads demonstrate that a synchronous body can syntactically accept an async-only trait, so execution preflight is still necessary. Qualified Testing-only custom factories work; their shorthand does not automatically become available in a Rundown trait argument. Erased `any Testing.TestTrait` values do not statically guarantee native conformance; a public conversion API remains deferred.
 
@@ -120,4 +120,10 @@ For T2's native-factory task, the probes were rerun against production `SyncCond
 
 For T2's target-gate boundary task, thirteen new production tests passed for selected condition order/original values, short-circuiting, root/child failures, focused/excluded selection, gate-before-peer/fixture ordering, matching reporter scopes, and main-actor traversal. The package run passed 198 core XCTest cases, one mixed-framework XCTest case, and 48 Swift Testing tests with 22 existing known issues. The separate invalid-sequence fixture matched all 42 annotated diagnostics. The full optional probe run passed all eight expected failures and real-DSL/public-client checks; its warnings-as-errors compilation verified explicit async/sync reporter callback selection for gate failures. Downstream macOS adapters (two XCTest and three Swift Testing tests) and runtime discovery (one parameterized test, two cases) also passed. The compile-failure wrapper was excluded from the package run and checked through its fixture with automatic resolution disabled.
 
-This is local Swift 6.4.2 / SwiftSyntax 604.0.0 evidence. Ordinary group/example gates now execute; shared run decisions, hook gates, detailed metadata/disabled-outcome reporting, global sync preflight, and condition-aware discovery-root ownership remain later T2 work. In particular, the downstream discovery result verifies existing behavior, not conditional discovery-root setup or evaluation counts. No new minimum-toolchain or platform CI result is claimed.
+That checkpoint provides local Swift 6.4.2 / SwiftSyntax 604.0.0 evidence for ordinary group/example gates. It does not validate conditional discovery-root setup.
+
+On December 7, the evaluation contract was simplified to permit repeated/concurrent calls without an evaluation-count guarantee. Production gates and this reference model now evaluate predicates directly. Removed the production decision cells, locks, shared evaluation tasks, preparation pass, and preparation diagnostic, along with the model's actor/task cache. `ConditionEvaluationTests` checks changed inputs between runs, concurrent calling contexts, stable hook-copy results, original errors, sync/async dispatch, and cancellation followed by another run. Tests do not require exact evaluation counts. Hook tests still request gates explicitly because automatic hook omission is the next task.
+
+Verification of that simplification passed 27 focused tests, 206 core XCTest cases, one mixed-framework XCTest case, and 48 Swift Testing tests with 22 existing known issues. The full optional probe passed all eight expected compiler failures, real DSL checks, and the external public-API client. The invalid-sequence wrapper was excluded; its separate fixture was not rerun for this change.
+
+This is local Swift 6.4.2 / SwiftSyntax 604.0.0 evidence. Hook gates, detailed metadata/disabled-outcome reporting, global sync preflight, and condition-aware discovery-root ownership remain later T2 work. The downstream discovery result verifies existing behavior, not conditional discovery-root setup or evaluation counts. No new minimum-toolchain or platform CI result is claimed.
