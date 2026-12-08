@@ -23,6 +23,10 @@ private func checkConditions() async throws {
   precondition(!((imported as any TraitProbeCore.Trait) is any SyncConditionTrait))
   let disabled = try requiringSync(SyncCondition.disabled())
   precondition(!disabled)
+  let importedDisabled = Testing.ConditionTrait.disabled(
+    sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column))
+  let importedEnabled = try await importedDisabled.evaluate()
+  precondition(!importedEnabled)
   let shared = SharedCondition()
   acceptsTesting(shared)
   acceptsTesting(SharedScope())
@@ -85,8 +89,6 @@ struct ProbeMain {
     checkInference()
     try await checkScopes()
     try await checkMainActorScopes()
-    try await checkLifecycleProbes(importedCondition: Testing.ConditionTrait.disabled(
-      sourceLocation: .init(fileID: #fileID, filePath: #filePath, line: #line, column: #column)))
     print("PASS: condition dispatch, factory inference, callback isolation, and dual conformance")
   }
 }

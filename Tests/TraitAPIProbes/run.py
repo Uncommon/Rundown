@@ -70,7 +70,7 @@ def main():
         production = root.parents[1] / "Sources/Rundown"
         core_sources = [production / name for name in
                         ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/ConditionTraits.swift", "Traits/Conditions.swift")]
-        core_sources += [root / name for name in ("Core.swift", "ScopeSignatures.swift", "Lifecycle.swift")]
+        core_sources += [root / name for name in ("Core.swift", "ScopeSignatures.swift")]
         for module, sources, extra in [("TraitProbeCore", core_sources, []),
                                        ("TraitProbeIntegration", [root / "Integration.swift"], testing)]:
             run(common + ["-package-name", "RundownTraitAPIProbes"] + extra +

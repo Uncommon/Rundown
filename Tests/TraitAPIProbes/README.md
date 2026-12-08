@@ -1,8 +1,8 @@
 # Trait API probes
 
-Compile and reference-model checks for [the traits roadmap](../../TRAITS_PLAN.md). The fixture checks the retained condition/metadata API and direct Swift Testing reuse. Production group/example gate execution is covered separately by `ConditionResultTests`; this fixture remains an API and reference-model check.
+Compile and interoperability checks for [the traits roadmap](../../TRAITS_PLAN.md). The fixture checks the retained condition/metadata API, direct Swift Testing reuse, factory lookup, and callback isolation. Runtime condition lifecycles are verified in production package tests.
 
-The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, `Traits/ConditionTraits.swift`, and `Traits/Conditions.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy. Body overload sketches and the lifecycle model remain fixture-only; condition factories use their production implementations. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
+The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, `Traits/ConditionTraits.swift`, and `Traits/Conditions.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy or lifecycle runner. Body overload sketches remain fixture-only; condition factories use their production implementations. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
 
 ## Running the checks
 
@@ -40,32 +40,33 @@ The optional mode emits the full current Rundown sources when a macro executable
 | --- | --- |
 | Production API files / `TraitProbeCore` | Actual marker, condition protocols/factories, metadata, and source-location declarations |
 | `Core.swift` / `TraitProbeCore` | Fixture-only callback aliases and sync/async body overload sketches |
-| `Lifecycle.swift` / `TraitProbeCore` | Direct condition evaluation and sequential hook/fixture lifecycle reference model |
 | `ScopeSignatures.swift` / `TraitProbeCore` | Small callback compatibility sketches for later T4 scope work; no target/context or selection policy |
 | `Integration.swift` / `TraitProbeIntegration` | Direct Testing condition conformance, shared custom condition, and a task-local wrapper helper |
-| `Client.swift` / external executable | Condition dispatch, factory lookup, lifecycle scenarios, and callback isolation |
+| `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
 | `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and two expected failures |
 | `PublicAPIClient.swift` | Optional external client of native factories/metadata, custom dual conformance, and unchanged host factory lookup |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
-## Condition evaluation and lifecycle
+## Production lifecycle coverage
 
-Conditions are stable observational predicates. Rundown may evaluate a condition multiple times or concurrently; evaluation count and timing are unspecified. Repeated hook invocations can evaluate conditions independently. Selection and short-circuiting can leave a condition unevaluated.
+Conditions are stable observational predicates. Rundown may evaluate a condition multiple times or concurrently; evaluation count and timing are unspecified. Selection and short-circuiting can leave a condition unevaluated. Counters and traces in tests are instrumentation, not condition setup.
 
-The model evaluates the original condition values directly, without cached results, shared evaluation tasks, or tree preparation. Concurrent calls test stable true and false results; the tree traversal itself remains sequential. Trace counters are test instrumentation, not condition setup.
+The former `Lifecycle.swift` reference runner was removed after its behavior gained production coverage. The standalone probes now test APIs and interoperability; they do not claim to validate runner execution. Native condition execution is covered by:
 
-The executable checks:
+| Behavior | Production tests |
+| --- | --- |
+| Nested condition/peer/each/fixture order, fresh repeated runs, duplicate hook values, combined cleanup failures | `RundownTests/ConditionLifecycleTests.swift` |
+| Original values, duplicates, short-circuiting, selection, target paths and pre-lifecycle boundaries | `RundownTests/ConditionResultTests.swift` |
+| Stable concurrent results, caller context, repeated runs and cancellation | `RundownTests/ConditionEvaluationTests.swift` |
+| Independent hook disabling, around-wrapper pass-through, failures and main-actor execution | `RundownTests/ConditionalHookTests.swift` |
+| Local disabled metadata, original errors, attribution and actual XCTest issues | `RundownTests/ConditionReportingTests.swift`, `ConditionReportingXCTests.swift` |
+| Selected async-only conditions rejected before predicates/setup, including cleanup and hidden descendants | `ConditionPreflightTests.swift` in both test targets |
+| Native hosted reporting, cancellation, concurrent enabled/disabled branches and fixture ownership | `RundownSwiftTestingTests/ConditionReportingTests.swift`, `ConditionalHookTests.swift` |
+| Root/case ownership, filtering, repeated runs and function-scope cancellation in experimental discovery | `RundownSwiftTestingTests/DiscoveryConditionTests.swift` (Swift 6.4+) |
 
-- Nested group/example gates precede target-specific peer hooks, setup, and fixture creation; entered ancestor cleanup still runs.
-- Repeated hook invocations and repeated runs preserve stable results while hook bodies continue to run normally. Duplicate trait/hook values retain their declaration order.
-- Disabled setup/cleanup hooks omit only themselves. Disabled `aroundEach`/`aroundEachPeer` wrappers pass execution inward; enabled wrappers retain setup/cleanup balance.
-- Conditions short-circuit in declaration order. Excluded/unfocused nodes and disabled-group descendants are not evaluated. A disabled focused target does not change structural selection.
-- Synchronous preflight rejects selected async-only conditions, including cleanup, before user gates/setup. A false group predicate cannot conceal an incompatible selected capability.
-- Gate/body failures preserve entered fixture/ancestor cleanup and sibling continuation under the model's record-and-continue policy.
-
-This is not a test of new `NodeTraversal` behavior. It does not establish production cancellation semantics, real host reporting, hook-body skip policies, fully concurrent traversal, or experimental discovery ownership. T2 must test those paths in production. Scope entry/exit and scope ordering are deferred to T4 rather than modeled in a second runner.
+The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production concrete conformance and imported-condition execution are T3 work. Scope entry/exit and scope ordering remain T4 work, with small callback-signature probes retained separately.
 
 ## Compile-time compatibility
 
@@ -95,6 +96,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+The dated checkpoints below are historical. The probe structure and production coverage above describe the current checks; the lifecycle model used in earlier checkpoints has been removed.
 
 The user reported the complete pre-T1 CI matrix passed on December 2, including Swift 6.2 / SwiftSyntax 604.0.0 and platform smoke jobs. That result covered the earlier standalone fixture, not this revision. Its initial Swift 6.2 failure (`unable to load standard library`) was fixed by passing the selected SDK explicitly. Optional real-DSL checks had local Swift 6.4.2 evidence only.
 
@@ -136,4 +139,8 @@ The discovery-ownership checkpoint moved root gates into the enclosing discovery
 
 Verification passed 230 core XCTest cases, one mixed-framework XCTest case, and 62 Swift Testing tests with 23 expected known issues, including a deliberate new root-condition failure. The downstream discovery fixture passed one parameterized test with two cases. The full optional probe passed all eight expected failures and actual DSL/public-client checks. The invalid-sequence wrapper was excluded; its separate fixture was not rerun for this task.
 
-This is local Swift 6.4.2 / SwiftSyntax 604.0.0 evidence. Final production-coverage/reference-model migration remains the last T2 task. No new minimum-toolchain, platform CI, or IDE-discovery result is claimed.
+On December 8, the final T2 coverage audit added four core XCTest cases and one Swift Testing test for complete nested lifecycle order across repeated runs, duplicate conditional hooks, combined fixture/conditional-cleanup failures, and concurrent enabled/disabled branches with fresh fixtures. Removed the duplicate lifecycle runner and its driver/client references. The standalone client retains direct enabled/disabled Swift Testing evaluation and all existing API/interoperability and callback checks.
+
+Final local T2 verification passed 234 core XCTest cases, one mixed-framework XCTest case, and 63 Swift Testing tests with 23 expected known issues. The separately built invalid-sequence fixture matched all 42 expected diagnostic locations/messages; its wrapper was excluded from the package run. The full optional probe passed its executable, all eight expected compiler failures, actual DSL checks, and the external public-API client. Downstream macOS adapters passed two XCTest and three Swift Testing tests; downstream discovery passed one parameterized test with two cases. Probe-driver syntax and removed-runner reference checks also passed.
+
+T2 is locally complete on Swift 6.4.2 / SwiftSyntax 604.0.0 with the macOS 27.2 SDK. No new minimum-toolchain, platform CI, or IDE-discovery result is claimed. Production Swift Testing condition conformance and its compatibility verification remain T3 work.
