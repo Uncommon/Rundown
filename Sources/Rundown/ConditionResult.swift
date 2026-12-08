@@ -1,5 +1,5 @@
 /// The result of evaluating a selected target's conditions.
-enum ConditionGate: Sendable {
+enum ConditionResult: Sendable {
   case enabled
   case disabled(TraitMetadata)
   case failed(any Error, sourceLocation: DeclarationLocation?)
@@ -15,7 +15,7 @@ extension ExampleNode {
   }
 
   @DeAsyncRD
-  func conditionGate() async -> ConditionGate {
+  func evaluateConditions() async -> ConditionResult {
     for condition in conditions {
       do {
         if try await !evaluate(condition: condition) {

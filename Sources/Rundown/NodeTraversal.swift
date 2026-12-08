@@ -41,7 +41,7 @@ extension ExampleNode {
       guard try await validateComposition(reporter)
       else { return }
       guard !reporter.shouldStop,
-            try handleConditionGate(await conditionGate(), reporter)
+            try handleConditionResult(await evaluateConditions(), reporter)
       else { return }
       try await traverse(reporter)
     }
@@ -122,8 +122,8 @@ extension ExampleNode {
     }
   }
 
-  /// Checks a child before entering its peer lifecycle. A gate failure opens a
-  /// reporting scope; enabled/disabled gates do not add empty activities or
+  /// Checks a child before entering its peer lifecycle. Condition failures open
+  /// a reporting scope; enabled/disabled results do not add empty activities or
   /// change the existing activity and path structure of hooks and examples.
   @DeAsyncRD
   fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
@@ -135,13 +135,13 @@ extension ExampleNode {
     var enabled = false
     var propagated: (any Error)?
     await withPath {
-      let gate = await conditionGate()
+      let result = await evaluateConditions()
       let report: () async -> Void = {
-        do { enabled = try handleConditionGate(gate, reporter) }
+        do { enabled = try handleConditionResult(result, reporter) }
         catch { propagated = error }
       }
 
-      if case .failed = gate { await reporter.scope(for: self, report) }
+      if case .failed = result { await reporter.scope(for: self, report) }
       else { await report() }
     }
     if let propagated { throw propagated }
@@ -149,8 +149,8 @@ extension ExampleNode {
   }
 
   /// False conditions are local omissions, never host skip/cancellation errors.
-  fileprivate func handleConditionGate(_ gate: ConditionGate, _ reporter: any Reporter) throws -> Bool {
-    switch gate {
+  fileprivate func handleConditionResult(_ result: ConditionResult, _ reporter: any Reporter) throws -> Bool {
+    switch result {
       case .enabled:
         return true
       case .disabled(let metadata):
@@ -326,7 +326,7 @@ extension ExampleNode {
     await withPath {
       await reporter.scope(for: self) {
         if case .hook = kind {
-          switch await conditionGate() {
+          switch await evaluateConditions() {
             case .enabled: break
             case .disabled(let metadata):
               reporter.disabled(metadata, at: self)
@@ -414,9 +414,9 @@ extension ExampleNode {
     else { return try await inner() }
 
     if !hook.conditions.isEmpty {
-      var gate = ConditionGate.enabled
-      await hook.withPath { gate = await hook.conditionGate() }
-      switch gate {
+      var result = ConditionResult.enabled
+      await hook.withPath { result = await hook.evaluateConditions() }
+      switch result {
         case .enabled: break
         case .disabled(let metadata):
           reporter.disabled(metadata, at: hook)
@@ -473,7 +473,7 @@ extension ExampleNode {
       guard try await validateComposition(reporter)
       else { return }
       guard !reporter.shouldStop,
-            try handleConditionGate(await conditionGate(), reporter)
+            try handleConditionResult(await evaluateConditions(), reporter)
       else { return }
       try await withGroupHooks(reporter) {
         // Each generated case enters its own traversal and path.

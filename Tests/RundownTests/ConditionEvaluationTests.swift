@@ -47,8 +47,8 @@ private func hookNode(_ condition: any Trait) -> ExampleNode {
   return group.node.selectedHooks(.beforeEach)[0]
 }
 
-private func matches(_ gate: ConditionGate, _ enabled: Bool) -> Bool {
-  switch gate {
+private func matches(_ result: ConditionResult, _ enabled: Bool) -> Bool {
+  switch result {
     case .enabled: enabled
     case .disabled: !enabled
     case .failed: false
@@ -113,7 +113,7 @@ final class ConditionEvaluationTests: XCTestCase {
       DispatchQueue.concurrentPerform(iterations: 16) { index in
         let copy = index.isMultiple(of: 2) ? hook : inheritedCopy
 
-        if !matches(copy.conditionGate(), value) { counts.record("wrong") }
+        if !matches(copy.evaluateConditions(), value) { counts.record("wrong") }
       }
       XCTAssertGreaterThan(counts.count("predicate"), 0)
       XCTAssertEqual(counts.count("wrong"), 0)
@@ -134,7 +134,7 @@ final class ConditionEvaluationTests: XCTestCase {
         for index in 0..<16 {
           group.addTask {
             let copy = index.isMultiple(of: 2) ? hook : inheritedCopy
-            return matches(await copy.conditionGate(), value)
+            return matches(await copy.evaluateConditions(), value)
           }
         }
         for await correct in group { XCTAssertTrue(correct) }
@@ -187,16 +187,16 @@ final class ConditionEvaluationTests: XCTestCase {
     // Force the sync overload from a non-async helper.
     func checkSync(_ hook: ExampleNode) {
       for _ in 0..<3 {
-        guard case .failed(let error, _) = hook.conditionGate()
+        guard case .failed(let error, _) = hook.evaluateConditions()
         else { return XCTFail("Expected the original sync error") }
         XCTAssertEqual(error as? TestError, .init(id: 7))
       }
     }
     checkSync(syncHook)
-    await withTaskGroup(of: ConditionGate.self) { group in
-      for _ in 0..<8 { group.addTask { await asyncHook.conditionGate() } }
-      for await gate in group {
-        guard case .failed(let error, _) = gate
+    await withTaskGroup(of: ConditionResult.self) { group in
+      for _ in 0..<8 { group.addTask { await asyncHook.evaluateConditions() } }
+      for await result in group {
+        guard case .failed(let error, _) = result
         else { XCTFail("Expected the original async error"); continue }
         XCTAssertEqual(error as? TestError, .init(id: 9))
       }

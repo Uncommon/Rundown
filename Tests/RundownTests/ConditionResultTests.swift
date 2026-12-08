@@ -48,7 +48,7 @@ private struct AsyncGateReporter: Reporter {
   }
 }
 
-final class ConditionGateTests: XCTestCase {
+final class ConditionResultTests: XCTestCase {
   func testConditionsRetainDuplicatesOriginalValuesAndShortCircuitOrder() {
     let log = Box([String]())
     let shared = GatePredicate("shared", log: log)
@@ -66,7 +66,7 @@ final class ConditionGateTests: XCTestCase {
     XCTAssertTrue((conditions[1] as? GatePredicate) === shared)
     XCTAssertTrue((conditions[2] as? GatePredicate) === disabled)
     XCTAssertTrue((conditions[3] as? GatePredicate) === unreachable)
-    guard case .disabled = node.conditionGate()
+    guard case .disabled = node.evaluateConditions()
     else { return XCTFail("Expected the first false condition") }
     XCTAssertEqual(log.wrappedValue, ["gate:shared", "gate:shared", "gate:disabled"])
   }
@@ -78,7 +78,7 @@ final class ConditionGateTests: XCTestCase {
       it("provides a selected example") {}
     }
 
-    guard case .failed(let error, _) = group.node.conditionGate()
+    guard case .failed(let error, _) = group.node.evaluateConditions()
     else { return XCTFail("Expected the throwing condition") }
     XCTAssertEqual(error as? TestError, .init(id: 7))
     XCTAssertEqual(log.wrappedValue, ["gate:failure"])
@@ -303,7 +303,7 @@ private final class GateActorValue {
 }
 
 @MainActor
-final class MainActorConditionGateTests: Rundown.TestCase {
+final class MainActorConditionResultTests: Rundown.TestCase {
   func testSyncMainActorGatesPreserveActorLocalBodies() throws {
     let value = GateActorValue()
     let group: ExampleGroup<SyncMainCall> = describe("root", .enabled(if: true)) {
