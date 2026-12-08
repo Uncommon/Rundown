@@ -164,18 +164,16 @@ extension ExampleNode {
 
   private func outcomeOfConditionError(_ error: any Error, _ sourceLocation: DeclarationLocation?,
                                        _ reporter: any Reporter) -> Outcome {
-    let kind = reporter.classify(error)
+    let kind = reporter.classifyConditionError(error)
     guard kind != .alreadyReported
     else { return .failed(nil) }
 
-    if reporter.shouldStop {
-      // Let the host share cancellation observed by a child with the rest of
-      // the run. A skip from an active predicate remains a condition failure.
-      if kind == .skip {
-        _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
-      }
+    if kind == .skip {
+      _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
       return .failed(nil)
     }
+    guard !reporter.shouldStop
+    else { return .failed(nil) }
 
     let decision = reporter.report(error, kind: .failure, at: self,
                                    sourceLocation: sourceLocation ?? declarationLocation)
@@ -473,6 +471,9 @@ extension ExampleNode {
     else { return }
     try await runInRootScope(reporter) {
       guard try await validateComposition(reporter)
+      else { return }
+      guard !reporter.shouldStop,
+            try handleConditionGate(await conditionGate(), reporter)
       else { return }
       try await withGroupHooks(reporter) {
         // Each generated case enters its own traversal and path.

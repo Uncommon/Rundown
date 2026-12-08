@@ -31,6 +31,11 @@ package protocol Reporter: Sendable {
   /// Whether an error is a new failure, an already reported failure, or a skip.
   func classify(_ error: any Error) -> ErrorKind
 
+  /// A thrown predicate is a failure unless already reported. Hosts can
+  /// preserve a genuine cancellation signal here, including at function scope
+  /// where no test case exists yet to mark the current task as cancelled.
+  func classifyConditionError(_ error: any Error) -> ErrorKind
+
   /// Called for a new failure or skip thrown by a node's own code, in the
   /// scope of that node, except for around hooks, which have no scope.
   /// The returned decision says whether the traversal should rethrow the
@@ -58,6 +63,10 @@ package protocol Reporter: Sendable {
 }
 
 extension Reporter {
+  package func classifyConditionError(_ error: any Error) -> ErrorKind {
+    classify(error) == .alreadyReported ? .alreadyReported : .failure
+  }
+
   package func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
     report(error, kind: kind, at: node, sourceLocation: node.declarationLocation)
   }
