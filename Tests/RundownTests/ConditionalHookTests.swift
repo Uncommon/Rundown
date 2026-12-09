@@ -51,6 +51,8 @@ extension MultiRunTests {
     }
   }
 
+#if compiler(>=6.3)
+  // Swift 6.2 times out type-checking this nested result-builder expression.
   func testDisabledAroundWrappersPassThroughToOtherWrappersHooksAndFixtures() throws {
     try useSyncRunners { runner, type in
       for eachEnabled in [false, true] {
@@ -97,6 +99,7 @@ extension MultiRunTests {
       }
     }
   }
+#endif
 }
 
 final class ConditionalHookTests: XCTestCase {
