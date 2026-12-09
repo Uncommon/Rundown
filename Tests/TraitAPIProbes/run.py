@@ -2,6 +2,7 @@
 """Check trait APIs and condition evaluation with the selected Xcode; no SwiftPM resolution."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import platform
@@ -106,6 +107,17 @@ def main():
                 if not (modules / "Rundown.swiftmodule").exists():
                     raise SystemExit(f"No existing Rundown.swiftmodule in {modules}")
                 actual += ["-I", str(modules)]
+            # Check the real core before emitting any integration module. Scan
+            # transitive dependencies even though Testing is available on -F.
+            core_client = str(root / "CoreOnlyClient.swift")
+            run(actual + ["-typecheck", core_client])
+            dependencies = json.loads(run(actual + ["-scan-dependencies", "-module-name", "CoreOnlyClient",
+                                                     core_client]).stdout)
+            module_names = {name for module in dependencies["modules"] for kind, name in module.items()
+                            if kind in ("swift", "swiftPrebuiltExternal", "clang") and isinstance(name, str)}
+            if "Rundown" not in module_names or module_names & {"Testing", "RundownSwiftTesting"}:
+                raise SystemExit(f"Unexpected core-only client dependencies: {sorted(module_names)}")
+            print("PASS: core-only public client has no Testing or RundownSwiftTesting module dependency", flush=True)
             # Emit the standard adapters and production condition conformance.
             # Experimental @Spec registration is outside this syntax check.
             adapter_sources = ["SwiftTestingSuite.swift", "MainActorSwiftTestingSuite.swift",

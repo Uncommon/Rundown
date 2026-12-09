@@ -34,6 +34,8 @@ Alternatively, `--rundown-modules <path>` accepts an existing matching `Modules`
 
 The optional mode emits the full current Rundown sources when a macro executable is supplied, the four standard Swift Testing adapter files plus the production `ConditionTrait.swift` conformance, and a temporary bridge for the shared fixture value into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is not included. CI runs the standalone mode by default.
 
+Before emitting the integration module, optional mode also typechecks `CoreOnlyClient.swift` and scans its compiler-reported module dependencies. The graph must include `Rundown` and exclude both `Testing` and `RundownSwiftTesting`, even though the Testing framework is available on the search path. This check runs with either freshly emitted core sources or an existing core module.
+
 ## Probe structure
 
 | File/module | Purpose |
@@ -45,7 +47,8 @@ The optional mode emits the full current Rundown sources when a macro executable
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
 | `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and two expected failures |
-| `PublicAPIClient.swift` | Optional external client of production Testing condition conformance, native factories/metadata, custom dual conformance, and unchanged host factory lookup |
+| `PublicAPIClient.swift` | Optional external client mixing native shorthand, qualified imported/custom factories, dual conformance, and unchanged host `@Test` usage through the actual production DSL |
+| `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native sync/async groups, custom condition/metadata, default async dispatch, and plain run entry points; dependency scan rejects Testing/integration modules |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
@@ -153,3 +156,5 @@ The first T3 checkpoint adds the production concrete condition conformance and u
 The next T3 checkpoint adds six production condition-reuse tests without changing production code or these probes. All eight tests in `ConditionTraitTests` passed, including four parameterized tests covering both predicate results. The package regression run passed 234 core XCTest cases, one mixed-framework XCTest case, and 71 Swift Testing tests with 23 expected known issues on Swift 6.4.2 / SwiftSyntax 604.0.0. The invalid-sequence wrapper was excluded; its separate fixture and unchanged probes were not rerun. Imported-condition runner integration and new T3 CI results remain pending.
 
 On December 9, five parameterized imported-condition runner tests passed across 20 runner/target cases. They exercise repeated root/group/example gates, rejection of all three imported condition forms before synchronous setup, converted synchronous declarations, hook-error identity and source attribution, and repeated/concurrent hook decisions with task-local inputs and fresh fixtures. No production code or probe changes were needed. The package regression run passed 234 core XCTest cases, one mixed-framework XCTest case, and 76 Swift Testing tests with 23 expected known issues on Swift 6.4.2 / SwiftSyntax 604.0.0. The invalid-sequence wrapper was excluded; its separate fixture and unchanged probes were not rerun. Milestone-wide compatibility checks and new T3 CI results remain pending.
+
+The external-client checkpoint on December 9 expanded the actual mixed-module DSL/host client and added a core-only client with a module-dependency check. Both optional probe modes passed locally on Swift 6.4.2 with warnings as errors: freshly emitted production sources using the existing macro executable, and cached production modules. All eight expected compiler failures and actual DSL/public-client checks passed; the core-only graph contained neither `Testing` nor `RundownSwiftTesting`. These clients are typechecked rather than executed. Production sources were unchanged, and the package suite and invalid-sequence fixture were not rerun. New T3 CI and milestone-wide compatibility results remain pending.

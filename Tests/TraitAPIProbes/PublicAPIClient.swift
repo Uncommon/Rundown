@@ -4,6 +4,12 @@ import Rundown
 import RundownSwiftTesting
 import Testing
 
+extension Testing.Trait where Self == Testing.ConditionTrait {
+  static var requiresExternalService: Self {
+    .enabled(if: true, "External service available")
+  }
+}
+
 struct PublicSharedCondition: Rundown.SyncConditionTrait, Rundown.MetadataTrait,
                               Testing.TestTrait, Testing.SuiteTrait {
   var traitMetadata: Rundown.TraitMetadata {
@@ -47,3 +53,24 @@ func publicNativeFactories() async throws {
 
 @Test(.enabled(if: true))
 func preservesHostFactoryLookup() {}
+
+@Test(.disabled("Maintenance"))
+func preservesDisabledHostFactoryLookup() {}
+
+func publicMixedConditionGroup() -> ExampleGroup<AsyncCall> {
+  describe("external client", .enabled(if: true), Testing.ConditionTrait.requiresExternalService) {
+    beforeAll("service", .enabled { true }) { await Task.yield() }
+    aroundEach("wrapper", Testing.ConditionTrait.disabled(if: false)) { run in try await run() }
+    it("accepts native and concrete imported conditions", .enabled(if: true),
+       Testing.ConditionTrait.enabled(if: true), PublicSharedCondition()) { await Task.yield() }
+    it("accepts prebuilt disabled conditions", Testing.ConditionTrait.disabled("Maintenance")) {}
+    afterAll("cleanup", .disabled { false }) { await Task.yield() }
+  }
+}
+
+struct PublicHostedClient: SwiftTestingSuite {
+  @Test(.enabled(if: true))
+  func runsMixedConditionsInsideAnUnchangedHostTest() async throws {
+    try await spec("host") { publicMixedConditionGroup() }
+  }
+}
