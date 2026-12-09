@@ -1,6 +1,7 @@
-// An external client of the implemented T1 surface. No @testable import or
+// An external client of the implemented public API. No @testable import or
 // fixture-core types: these conformances use the actual Rundown declarations.
 import Rundown
+import RundownSwiftTesting
 import Testing
 
 struct PublicSharedCondition: Rundown.SyncConditionTrait, Rundown.MetadataTrait,
@@ -18,6 +19,14 @@ func publicConditionValues() async throws {
   _ = try await native.evaluate()
   let testing: any Testing.TestTrait = PublicSharedCondition()
   _ = testing.comments
+}
+
+func publicImportedCondition() async throws {
+  let value = Testing.ConditionTrait.enabled(if: true)
+  let condition: any Rundown.AsyncConditionTrait = value
+
+  _ = try await condition.evaluate()
+  _ = value.traitMetadata.sourceLocation
 }
 
 func publicNativeFactories() async throws {

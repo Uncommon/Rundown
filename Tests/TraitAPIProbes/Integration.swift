@@ -1,8 +1,7 @@
 import TraitProbeCore
 import Testing
 
-extension Testing.ConditionTrait: TraitProbeCore.Trait, TraitProbeCore.AsyncConditionTrait,
-                                 TraitProbeCore.MetadataTrait {
+extension Testing.ConditionTrait: TraitProbeCore.AsyncConditionTrait, TraitProbeCore.MetadataTrait {
   public var traitMetadata: TraitMetadata {
     #if compiler(>=6.3)
     let filePath = sourceLocation.filePath

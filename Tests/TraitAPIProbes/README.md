@@ -32,7 +32,7 @@ python3 Tests/TraitAPIProbes/run.py --require-swift 6.4 \
 
 Alternatively, `--rundown-modules <path>` accepts an existing matching `Modules` directory containing `Rundown.swiftmodule`. Incompatible cached modules fail explicitly. Artifact locations vary with SwiftPM/toolchain versions.
 
-The optional mode emits the full current Rundown sources when a macro executable is supplied, four standard Swift Testing adapter files, and a temporary DSL bridge into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is not included. CI runs the standalone mode by default.
+The optional mode emits the full current Rundown sources when a macro executable is supplied, the four standard Swift Testing adapter files plus the production `ConditionTrait.swift` conformance, and a temporary bridge for the shared fixture value into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is not included. CI runs the standalone mode by default.
 
 ## Probe structure
 
@@ -41,11 +41,11 @@ The optional mode emits the full current Rundown sources when a macro executable
 | Production API files / `TraitProbeCore` | Actual marker, condition protocols/factories, metadata, and source-location declarations |
 | `Core.swift` / `TraitProbeCore` | Fixture-only callback aliases and sync/async body overload sketches |
 | `ScopeSignatures.swift` / `TraitProbeCore` | Small callback compatibility sketches for later T4 scope work; no target/context or selection policy |
-| `Integration.swift` / `TraitProbeIntegration` | Direct Testing condition conformance, shared custom condition, and a task-local wrapper helper |
+| `Integration.swift` / `TraitProbeIntegration` | Standalone concrete-conformance feasibility check against `TraitProbeCore`, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
 | `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and two expected failures |
-| `PublicAPIClient.swift` | Optional external client of native factories/metadata, custom dual conformance, and unchanged host factory lookup |
+| `PublicAPIClient.swift` | Optional external client of production Testing condition conformance, native factories/metadata, custom dual conformance, and unchanged host factory lookup |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
@@ -66,7 +66,7 @@ The former `Lifecycle.swift` reference runner was removed after its behavior gai
 | Native hosted reporting, cancellation, concurrent enabled/disabled branches and fixture ownership | `RundownSwiftTestingTests/ConditionReportingTests.swift`, `ConditionalHookTests.swift` |
 | Root/case ownership, filtering, repeated runs and function-scope cancellation in experimental discovery | `RundownSwiftTestingTests/DiscoveryConditionTests.swift` (Swift 6.4+) |
 
-The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production concrete conformance and imported-condition execution are T3 work. Scope entry/exit and scope ordering remain T4 work, with small callback-signature probes retained separately.
+The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production `RundownSwiftTestingTests/ConditionTraitTests.swift` verifies the concrete async witness, absence of synchronous support, and comment/location conversion. The broader imported-condition execution matrix remains T3 work. Scope entry/exit and scope ordering remain T4 work, with small callback-signature probes retained separately.
 
 ## Compile-time compatibility
 
@@ -74,7 +74,7 @@ Concrete Testing conditions reuse the public `evaluate()` witness without a wrap
 
 Fixture body overloads demonstrate that a synchronous body can syntactically accept an async-only trait. Production synchronous run entry now rejects selected async-only conditions before evaluating predicates or entering setup, including cleanup-hook conditions. Synchronous declarations remain usable in an asynchronous run. Qualified Testing-only custom factories work; their shorthand does not automatically become available in a Rundown trait argument. Erased `any Testing.TestTrait` values do not statically guarantee native conformance; a public conversion API remains deferred.
 
-The optional DSL checks use production native factories directly. The temporary bridge supplies only marker conformances for imported/shared conditions, without duplicate native factory carriers. It checks global and `MainActorSuite` builders and standard `SwiftTestingSuite`/`MainActorSwiftTestingSuite` entry points. These clients are typechecked, not executed; production gate behavior is checked separately in `ConditionResultTests`. The task-local wrapper is called explicitly from `aroundEach`, without attaching a hypothetical scope trait.
+The optional DSL checks use production native factories and the production `Testing.ConditionTrait` conformance directly. The temporary bridge supplies only a marker conformance for the shared fixture value. It checks global and `MainActorSuite` builders and standard `SwiftTestingSuite`/`MainActorSwiftTestingSuite` entry points. These clients are typechecked, not executed; native production gate behavior is checked separately in `ConditionResultTests`. The task-local wrapper is called explicitly from `aroundEach`, without attaching a hypothetical scope trait.
 
 The callback sketches retain one conformer implementing all four sync/async and nonisolated/main-actor signatures. Distinct `performingOnMainActor:` labels avoid the overload collision found in the original T1 probe. Positive calls retain actor-confined non-Sendable captures, and negative clients reject async callbacks in sync scopes, erased main-actor isolation, and off-actor calls. These sketches do not export production scope protocols or prescribe a future scope context.
 
@@ -87,7 +87,7 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 | `ConditionTrait.evaluate()`, comments, source location, recursion and factories | Present in the [Swift 6.2 release source](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/Traits/ConditionTrait.swift); evaluation is public, async-only, and uncached |
 | `Trait`, `TestTrait`, `SuiteTrait`, `TestScoping` and provider defaults | Present in the [6.2 trait source](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/Traits/Trait.swift); scope/provider APIs are documented as introduced in Swift 6.1 |
 | Comment text conversion | `Comment.rawValue` is public in the [6.2 source](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/Traits/Comment.swift) |
-| Reading a Testing source path | [6.2 exposes `_filePath`](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/SourceAttribution/SourceLocation.swift); [6.3 introduces `filePath` and deprecates the alias](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.3-RELEASE/Sources/Testing/SourceAttribution/SourceLocation.swift). The probe now branches on `compiler(>=6.3)`; T3 must retain that compatibility conversion |
+| Reading a Testing source path | [6.2 exposes `_filePath`](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/SourceAttribution/SourceLocation.swift); [6.3 introduces `filePath` and deprecates the alias](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.3-RELEASE/Sources/Testing/SourceAttribution/SourceLocation.swift). Both the standalone probe and production conformance branch on `compiler(>=6.3)` |
 | Constructing a Testing source location | The `filePath:` initializer label already exists in 6.2; only the getter spelling needs the branch |
 | Issue transformation | Public `handleIssue(_:)` exists in [6.2](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/Traits/IssueHandlingTrait.swift). Context-free `provideScope(performing:)` is internal; richer issue integration stays in T6 |
 | Time limits | Public `timeLimit: Swift.Duration` exists in [6.2](https://raw.githubusercontent.com/swiftlang/swift-testing/swift-6.2-RELEASE/Sources/Testing/Traits/TimeLimitTrait.swift); native cancellation/cleanup semantics still belong to T6 |
@@ -144,3 +144,7 @@ On December 8, the final T2 coverage audit added four core XCTest cases and one 
 Final local T2 verification passed 234 core XCTest cases, one mixed-framework XCTest case, and 63 Swift Testing tests with 23 expected known issues. The separately built invalid-sequence fixture matched all 42 expected diagnostic locations/messages; its wrapper was excluded from the package run. The full optional probe passed its executable, all eight expected compiler failures, actual DSL checks, and the external public-API client. Downstream macOS adapters passed two XCTest and three Swift Testing tests; downstream discovery passed one parameterized test with two cases. Probe-driver syntax and removed-runner reference checks also passed.
 
 T2 is locally complete on Swift 6.4.2 / SwiftSyntax 604.0.0 with the macOS 27.2 SDK. No new minimum-toolchain, platform CI, or IDE-discovery result is claimed. Production Swift Testing condition conformance and its compatibility verification remain T3 work.
+
+The user subsequently reported the T2 CI matrix passed apart from a Swift 6.2 compiler timeout in one nested result-builder test. That test is now compiled only on Swift 6.3 and later; a Swift 6.2 rerun after this guard has not been reported. These results precede T3.
+
+The first T3 checkpoint adds the production concrete condition conformance and updates optional probes to use it. Two contract tests passed for public async witness dispatch, async-only capability, and comment/location conversion. The full optional probe passed all eight expected compiler failures, real DSL clients, and the external production witness/metadata check with warnings as errors. The package regression run passed 234 core XCTest cases, one mixed-framework XCTest case, and 65 Swift Testing tests with 23 expected known issues. The invalid-sequence wrapper was excluded, and its separate T2 fixture was not rerun for this additive conformance. This is local Swift 6.4.2 / SwiftSyntax 604.0.0 evidence; the broader imported/custom-condition matrix and fresh T3 CI verification remain pending.

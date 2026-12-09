@@ -106,10 +106,10 @@ def main():
                 if not (modules / "Rundown.swiftmodule").exists():
                     raise SystemExit(f"No existing Rundown.swiftmodule in {modules}")
                 actual += ["-I", str(modules)]
-            # Emit only the unchanged standard adapters needed by the probe.
+            # Emit the standard adapters and production condition conformance.
             # Experimental @Spec registration is outside this syntax check.
             adapter_sources = ["SwiftTestingSuite.swift", "MainActorSwiftTestingSuite.swift",
-                               "SwiftTestingReporter.swift", "AssertionPaths.swift"]
+                               "SwiftTestingReporter.swift", "AssertionPaths.swift", "ConditionTrait.swift"]
             run(actual + ["-package-name", "rundown", "-parse-as-library", "-emit-module",
                           "-module-name", "RundownSwiftTesting"] +
                 [str(root.parents[1] / "Sources/RundownSwiftTesting" / file) for file in adapter_sources] +
