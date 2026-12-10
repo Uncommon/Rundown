@@ -101,6 +101,20 @@ The source-path branch assumes the Testing module bundled with the supported too
 
 ## Validation evidence and limits
 
+Latest local checkpoint: December 9, revision `162c55d`, after the condition-cancellation review fixes. Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0, and the installed 27.2 SDKs:
+
+| Check | Result |
+| --- | --- |
+| Package tests | 235 XCTest cases and 77 Swift Testing tests passed, with 23 expected known issues |
+| Invalid-sequence fixture | All 42 annotated diagnostic locations/messages matched in a separate build with automatic resolution disabled; its subprocess wrapper was excluded from the package run |
+| Both optional probe modes | Fresh production sources and cached modules passed, including all eight expected compiler failures, actual DSL/public clients, and the core-only module-dependency check |
+| Downstream macOS adapters | Two XCTest cases and three Swift Testing tests passed |
+| Downstream discovery | One parameterized test with two cases passed |
+| Platform consumer builds | iOS Simulator, tvOS Simulator, watchOS Simulator, and Mac Catalyst passed `build-for-testing`; no tests were executed on these platforms |
+| Documentation/static checks | All three current condition-guide snippets typechecked with warnings as errors; probe syntax, local links/fences, and diff whitespace passed |
+
+The user reported a successful milestone CI run on December 9, completing the remaining Swift/SwiftSyntax matrix and minimum-toolchain platform validation. This CI result is user-reported and separate from the local checks above. The T0–T3 condition-traits milestone is complete.
+
 The dated checkpoints below are historical. The probe structure and production coverage above describe the current checks; the lifecycle model used in earlier checkpoints has been removed.
 
 The user reported the complete pre-T1 CI matrix passed on December 2, including Swift 6.2 / SwiftSyntax 604.0.0 and platform smoke jobs. That result covered the earlier standalone fixture, not this revision. Its initial Swift 6.2 failure (`unable to load standard library`) was fixed by passing the selected SDK explicitly. Optional real-DSL checks had local Swift 6.4.2 evidence only.
