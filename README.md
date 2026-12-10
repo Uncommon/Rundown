@@ -206,7 +206,7 @@ Different types of fixture must be used depending on whether the test is `async`
 
 ## Thrown error locations
 
-In Swift Testing and XCTest activities, thrown errors point to the hook or `it` declaration in your test code. Swift cannot generally recover the original `throw` statement's location. Reusable groups keep the locations inside the helper that declared them; fixture setup and cleanup errors point to the example using the fixture.
+In Swift Testing and XCTest activities, errors thrown by hooks and examples point to their declarations in your test code. Swift cannot generally recover the original `throw` statement's location. Reusable groups keep the locations inside the helper that declared them; fixture setup and cleanup errors point to the example using the fixture.
 
 If you wrap a DSL function in your own helper, forward the defaulted location arguments so errors point to calls to your helper. For example, this synchronous wrapper forwards its caller's location to `it`:
 
@@ -228,7 +228,9 @@ An error thrown inside `example("refreshes") { ... }` is then attributed to that
 
 ## Rundown and Swift Testing traits
 
-A trait is an option you attach to an example or group.
+A trait is an option you attach to an example, group, or hook.
+
+Use `.enabled(if:)` or `.disabled(if:)` for conditional execution. Native conditions work without Swift Testing; `RundownSwiftTesting` also accepts concrete `Testing.ConditionTrait` values directly. See [condition traits](Documentation/Conditions.md) for reuse recipes, conditional hooks, and synchronous limits.
 
 If any examples or groups are marked with the `.focused` trait, Rundown limits the run to those examples and groups, including the enclosing groups and their hooks. Inside each selected group, Rundown applies the same rule. If nothing inside is focused, its children run as usual.
 
