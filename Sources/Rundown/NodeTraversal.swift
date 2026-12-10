@@ -172,9 +172,6 @@ extension ExampleNode {
       _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
       return .failed(nil)
     }
-    guard !reporter.shouldStop
-    else { return .failed(nil) }
-
     let decision = reporter.report(error, kind: .failure, at: self,
                                    sourceLocation: sourceLocation ?? declarationLocation)
 
@@ -325,7 +322,7 @@ extension ExampleNode {
 
     await withPath {
       await reporter.scope(for: self) {
-        if case .hook = kind {
+        if case .hook(let phase) = kind {
           switch await evaluateConditions() {
             case .enabled: break
             case .disabled(let metadata):
@@ -335,6 +332,13 @@ extension ExampleNode {
             case .failed(let error, let sourceLocation):
               outcome = outcomeOfConditionError(error, sourceLocation, reporter)
               return
+          }
+          switch phase {
+            case .beforeAll, .beforeEach, .beforeEachPeer:
+              // A suspended condition may return after the host is cancelled.
+              guard !reporter.shouldStop
+              else { return }
+            default: break
           }
         }
         do {
@@ -426,6 +430,8 @@ extension ExampleNode {
           return
       }
     }
+    guard !reporter.shouldStop
+    else { return }
 
     // The hook gets a callback that runs everything inside it. If that
     // callback throws, the error goes up through the hook's own code, which

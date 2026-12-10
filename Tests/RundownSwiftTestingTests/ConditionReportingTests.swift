@@ -8,6 +8,31 @@ private struct ConditionFailure: Error {
 
 private func failingCondition(at line: Int) throws -> Bool { throw ConditionFailure(line: line) }
 
+enum SuspendedConditionHookPhase: CaseIterable, Sendable {
+  case beforeAll, beforeEachPeer, beforeEach, aroundEachPeer, aroundEach
+}
+
+private actor ConditionSuspension {
+  private var evaluation: CheckedContinuation<Bool, Never>?
+  private var observer: CheckedContinuation<Void, Never>?
+
+  func evaluate() async -> Bool {
+    await withCheckedContinuation {
+      evaluation = $0
+      observer?.resume()
+      observer = nil
+    }
+  }
+
+  func waitUntilEvaluating() async {
+    guard evaluation == nil
+    else { return }
+    await withCheckedContinuation { observer = $0 }
+  }
+
+  func complete() { evaluation?.resume(returning: true) }
+}
+
 private enum ConditionIssueProbe {
   @TaskLocal static var issues: OSAllocatedUnfairLock<[Issue]>?
 
@@ -35,6 +60,86 @@ private enum ConditionIssueProbe {
 }
 
 struct ConditionReportingTests: SwiftTestingSuite {
+  @Test(arguments: SuspendedConditionHookPhase.allCases)
+  func cancellationWhileAConditionIsSuspendedPreventsSetupAndPreservesCleanup(_ phase: SuspendedConditionHookPhase) async throws {
+    let suspension = ConditionSuspension()
+    let trace = OSAllocatedUnfairLock(initialState: [String]())
+    let suspended = AsyncCondition.enabled { await suspension.evaluate() }
+
+    func condition(_ candidate: SuspendedConditionHookPhase) -> AsyncCondition {
+      candidate == phase ? suspended : .enabled { true }
+    }
+
+    let group: ExampleGroup<AsyncCall> = describe("root") {
+      beforeAll("gate", condition(.beforeAll)) { trace.withLock { $0.append("before all") } }
+      aroundEachPeer("gate", condition(.aroundEachPeer)) { run in
+        trace.withLock { $0.append("peer enter") }
+        defer { trace.withLock { $0.append("peer cleanup") } }
+        try await run()
+      }
+      aroundEach("gate", condition(.aroundEach)) { run in
+        trace.withLock { $0.append("each enter") }
+        defer { trace.withLock { $0.append("each cleanup") } }
+        try await run()
+      }
+      beforeEachPeer("gate", condition(.beforeEachPeer)) { trace.withLock { $0.append("peer before") } }
+      beforeEach("gate", condition(.beforeEach)) { trace.withLock { $0.append("before") } }
+      it("does not start after cancellation") { Issue.record("Started an example after cancellation") }
+      afterEach("enabled", .enabled { true }) { trace.withLock { $0.append("after") } }
+      afterEachPeer("enabled", .enabled { true }) { trace.withLock { $0.append("peer after") } }
+      afterAll("enabled", .enabled { true }) { trace.withLock { $0.append("group cleanup") } }
+    }
+    let caller = Task { try await spec("host") { group } }
+
+    await suspension.waitUntilEvaluating()
+    caller.cancel()
+    await suspension.complete()
+    try await caller.value
+
+    let expected: [String]
+
+    switch phase {
+      case .beforeAll: expected = ["group cleanup"]
+      case .aroundEachPeer: expected = ["before all", "group cleanup"]
+      case .beforeEachPeer: expected = ["before all", "peer enter", "peer after", "peer cleanup", "group cleanup"]
+      case .aroundEach: expected = ["before all", "peer enter", "peer before", "peer after", "peer cleanup", "group cleanup"]
+      case .beforeEach:
+        expected = ["before all", "peer enter", "peer before", "each enter", "after",
+                    "each cleanup", "peer after", "peer cleanup", "group cleanup"]
+    }
+
+    #expect(trace.withLock { $0 } == expected)
+    #expect(!Task.isCancelled)
+  }
+
+  @Test(ConditionIssueProbe.capture)
+  func cancellationStillReportsCleanupConditionFailures() async throws {
+    let issues = OSAllocatedUnfairLock(initialState: [Issue]())
+    let trace = OSAllocatedUnfairLock(initialState: [String]())
+    let line = #line + 1
+    let condition = AsyncCondition.enabled { throw ConditionFailure(line: line) }
+    let caller = Task {
+      try await ConditionIssueProbe.$issues.withValue(issues) {
+        try await spec("root") {
+          beforeEach { withUnsafeCurrentTask { $0?.cancel() } }
+          it("does not start after cancellation") { Issue.record("Started a cancelled example") }
+          afterEach("failing", condition) { Issue.record("Entered a failed cleanup hook") }
+          afterEach("remaining", .enabled { true }) { trace.withLock { $0.append("after") } }
+          afterEachPeer("failing", condition) { Issue.record("Entered a failed cleanup hook") }
+          afterEachPeer("remaining", .enabled { true }) { trace.withLock { $0.append("peer after") } }
+          afterAll("failing", condition) { Issue.record("Entered a failed cleanup hook") }
+          afterAll("remaining", .enabled { true }) { trace.withLock { $0.append("group cleanup") } }
+        }
+      }
+    }
+
+    try await caller.value
+    ConditionIssueProbe.check(issues, paths: ["root, after each: failing", "root, after each peer: failing",
+                                            "root, after all: failing"], line: line)
+    #expect(trace.withLock { $0 } == ["after", "peer after", "group cleanup"])
+    #expect(!Task.isCancelled)
+  }
+
   @Test(ConditionIssueProbe.capture)
   func syncConditionFailuresKeepPathsAndFactoryLocations() throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())

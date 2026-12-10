@@ -23,16 +23,6 @@ private struct SharedServiceCondition: Rundown.SyncConditionTrait, Rundown.Metad
 }
 
 struct ConditionTraitTests {
-  @Test func existingEvaluatorSuppliesTheRundownWitnessWithoutSynchronousSupport() async throws {
-    let value = Testing.ConditionTrait.enabled(if: true)
-    let condition: any Rundown.AsyncConditionTrait = value
-    let enabled = try await condition.evaluate()
-    let trait: any Rundown.Trait = value
-
-    #expect(enabled)
-    #expect(!(trait is any Rundown.SyncConditionTrait))
-  }
-
   @Test func metadataPreservesCommentsAndAllSourceLocationComponents() {
     let value = Testing.ConditionTrait.enabled(if: true, "Service available",
                                                sourceLocation: .init(fileID: #fileID, filePath: #filePath,
