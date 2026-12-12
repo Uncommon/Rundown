@@ -1,8 +1,9 @@
 /// How a traversal of an `ExampleNode` tree talks to whatever is running it.
 ///
 /// The traversal owns the control flow: what runs, in what order, and what a
-/// failure or a skip does to the rest of the run (see "Error and skip rules"
-/// in Documentation/Roadmap.md). A reporter supplies what depends on the host:
+/// failure or a skip does to the rest of the run (see Documentation/Elements.md
+/// and the framework integration guides). A reporter supplies what depends on
+/// the host:
 ///
 /// - a **scope** around each node, such as an `XCTContext` activity, which has
 ///   to wrap the node's execution because it takes a closure;
