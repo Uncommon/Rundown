@@ -106,12 +106,12 @@ package struct ExampleNode: Sendable {
   /// The root is selected unless it has the `.excluded` trait.
   private(set) var isSelected: Bool = true
 
-  /// The children that run, in order
+  /// Immediate children selected by focus and exclusion rules, in declaration order.
   var selectedChildren: [ExampleNode] {
     children.filter(\.isSelected)
   }
 
-  /// The hooks of the given kind that run, in order
+  /// Hooks of the given kind remaining after focus and exclusion, in declaration order.
   func selectedHooks(_ kind: HookKind) -> [ExampleNode] {
     hooks(kind).filter(\.isSelected)
   }
@@ -153,9 +153,9 @@ package struct ExampleNode: Sendable {
     return node
   }
 
-  /// Finds focused examples and groups that exclusion prevents from running.
-  /// Inspect the declared traits even in unselected branches so that focus
-  /// hidden by an excluded ancestor can still be diagnosed.
+  /// Returns description paths for focused elements excluded directly or by
+  /// an ancestor. Searches unselected branches too, so these elements can be
+  /// included in the excluded-focus warning.
   func excludedFocusPaths(under path: [String] = [], excludedByAncestor: Bool = false) -> [[String]] {
     let path = path + [description]
     let excluded = excludedByAncestor || isExcluded
@@ -175,8 +175,11 @@ package struct ExampleNode: Sendable {
     }
   }
 
-  /// Runtime validation follows selection. Explicit conversion checks every
-  /// declared hook, since even an excluded sync wrapper cannot be converted.
+  /// Finds the first synchronous "around" hook and returns it with its enclosing
+  /// groups in outermost-first order, or `nil` if none is found.
+  /// By default, searches only selected hooks in groups with selected children.
+  /// Explicit sync-to-async conversion sets `includingUnselected` to also check
+  /// excluded and unused hooks, which cannot be converted either.
   func firstSynchronousAroundHook(includingUnselected: Bool = false,
                                   under groups: [ExampleNode] = []) -> SynchronousAroundHook? {
     guard isGroup, includingUnselected || (isSelected && !selectedChildren.isEmpty)
@@ -217,8 +220,10 @@ extension ExampleNode {
     return node
   }
 
-  /// The enclosing discovery function owns the root gate and group hooks.
-  /// Cases retain peer/each hooks and all descendant conditions.
+  /// A copy of the root for executing a single generated `@Spec` case.
+  /// Removes root conditions and `beforeAll`/`afterAll`, which the enclosing
+  /// test function runs around all cases. Retains per-example and peer hooks
+  /// and all descendant conditions.
   package var withoutDiscoveryRootLifecycle: Self {
     var node = self
     node.traits = traits.filter { !($0 is any AsyncConditionTrait) }

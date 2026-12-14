@@ -32,9 +32,9 @@ package protocol Reporter: Sendable {
   /// Whether an error is a new failure, an already reported failure, or a skip.
   func classify(_ error: any Error) -> ErrorKind
 
-  /// A thrown predicate is a failure unless already reported. Hosts can
-  /// preserve a genuine cancellation signal here, including at function scope
-  /// where no test case exists yet to mark the current task as cancelled.
+  /// Classifies a predicate error, preserving `.alreadyReported` and otherwise
+  /// returning `.failure` by default. Host reporters can return `.skip` for
+  /// cancellation.
   func classifyConditionError(_ error: any Error) -> ErrorKind
 
   /// Called for a new failure or skip thrown by a node's own code, in the
@@ -49,7 +49,8 @@ package protocol Reporter: Sendable {
   func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
               sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision
 
-  /// Reports local disabling without cancelling or skipping the host test.
+  /// Reports that a condition disabled `node`, using that condition's metadata,
+  /// without cancelling or skipping the host test.
   func disabled(_ metadata: TraitMetadata, at node: ExampleNode)
 
   /// Whether groups with the `.concurrent` trait run their children at once.

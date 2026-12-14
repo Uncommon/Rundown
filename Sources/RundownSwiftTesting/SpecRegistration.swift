@@ -100,7 +100,9 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
   }
 
   func scopeProvider(for test: Test, testCase: Test.Case?) -> DiscoveryRootScope? {
-    // Xcode's XCTest bridge requires issues to be attributed to a function.
+    // Wrap the test function so root setup and cleanup surround all its cases.
+    // Individual cases get no provider. This also lets Xcode's XCTest bridge
+    // attribute root issues to the function.
     testCase == nil ? self : nil
   }
 
@@ -113,8 +115,7 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
     try await withRundownAssertionPaths {
       let reporter = SwiftTestingReporter(allowsConcurrency: true, cancelsTaskOnSkip: true)
       try await root.runDiscoveryRootHooks(with: reporter) {
-        // Top-level cases are the root's selected siblings. Apply their
-        // scheduling policy here, after planning has built the root.
+        // Serialize top-level cases unless their root group is concurrent.
         if unit == .topLevel && !root.isConcurrent {
           try await ParallelizationTrait.serialized.provideScope(for: test, testCase: testCase, performing: function)
         }
@@ -140,6 +141,9 @@ struct DiscoveryCase: CustomTestArgumentEncodable, CustomTestStringConvertible {
     try indices.encode(to: encoder)
   }
 
+  /// Builds cases for selected immediate children, or individual examples in
+  /// leaf mode. Each case contains a copy of `node` retaining only the branch
+  /// for that case. Planning does not evaluate conditions or run hooks.
   static func makeCases(in node: ExampleNode, unit: SpecDiscoveryUnit,
                         path: [String], indices: [Int]) -> [Self] {
     node.indexedSelectedChildren.flatMap { index, child in

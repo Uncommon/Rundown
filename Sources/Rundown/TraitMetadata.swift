@@ -1,4 +1,4 @@
-/// Test-host-independent metadata for a trait attachment.
+/// Comments and a declaration location describing a trait, independent of its test host.
 public struct TraitMetadata: Sendable {
   public let comments: [String]
   public let sourceLocation: DeclarationLocation?
@@ -9,8 +9,9 @@ public struct TraitMetadata: Sendable {
   }
 }
 
-/// Supplies native metadata without imposing a `comments` or `sourceLocation`
-/// requirement that would conflict with Swift Testing's value types.
+/// A trait that supplies comments and a declaration location through `traitMetadata`.
+/// The separate property lets traits keep their framework-specific comment
+/// and source-location types.
 public protocol MetadataTrait: Trait {
   var traitMetadata: TraitMetadata { get }
 }
