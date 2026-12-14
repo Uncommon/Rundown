@@ -120,7 +120,7 @@ def main():
             print("PASS: core-only public client has no Testing or RundownSwiftTesting module dependency", flush=True)
             # Emit the standard adapters and production condition conformance.
             # Experimental @Spec registration is outside this syntax check.
-            adapter_sources = ["SwiftTestingSuite.swift", "MainActorSwiftTestingSuite.swift",
+            adapter_sources = ["Suite.swift", "MainActorSuite.swift",
                                "SwiftTestingReporter.swift", "AssertionPaths.swift", "ConditionTrait.swift"]
             run(actual + ["-package-name", "rundown", "-parse-as-library", "-emit-module",
                           "-module-name", "RundownSwiftTesting"] +
@@ -133,7 +133,7 @@ def main():
             run(actual + ["-typecheck", str(root / "PublicAPIClient.swift")])
             print("PASS: implemented Rundown public capability API from an external client", flush=True)
             check_negatives((root / "DSLNegative").glob("*.swift"), actual)
-            print("PASS: real global/MainActorSuite DSL and standard Swift Testing spec overloads", flush=True)
+            print("PASS: real global/main-actor DSL and Swift Testing suite entry points", flush=True)
 
 
 if __name__ == "__main__":

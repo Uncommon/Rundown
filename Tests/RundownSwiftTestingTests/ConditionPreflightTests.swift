@@ -13,7 +13,7 @@ private enum PreflightIssueProbe {
   }
 }
 
-struct ConditionPreflightTests: SwiftTestingSuite {
+struct ConditionPreflightTests: Rundown.Suite {
   @Test(PreflightIssueProbe.capture)
   func syncSpecRejectsAsyncCleanupBeforeAnyPredicateOrSetup() throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())

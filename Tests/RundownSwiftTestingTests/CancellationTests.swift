@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct CancellationTests: SwiftTestingSuite {
+struct CancellationTests: Rundown.Suite {
   @Test func cancellationInAConcurrentChildStopsTheRestOfTheSpec() async throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
 

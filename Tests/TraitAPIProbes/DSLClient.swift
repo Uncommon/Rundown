@@ -29,7 +29,7 @@ private final class LocalControl {
   var count = 0
 }
 
-struct MainClient: MainActorSuite {
+struct MainClient: MainActorDSL {
   func syncGroup() -> ExampleGroup<SyncMainCall> {
     let control = LocalControl()
     return describe("main sync", .enabled(if: true), Testing.ConditionTrait.requiresService) {
@@ -54,7 +54,7 @@ struct MainClient: MainActorSuite {
   }
 }
 
-struct HostedClient: SwiftTestingSuite {
+struct HostedClient: Rundown.Suite {
   func syncSpec() throws {
     try spec {
       it("accepts native and imported values", .enabled(if: true), Testing.ConditionTrait.requiresService) {}
@@ -68,7 +68,7 @@ struct HostedClient: SwiftTestingSuite {
   }
 }
 
-struct MainHostedClient: MainActorSwiftTestingSuite {
+struct MainHostedClient: Rundown.MainActorSuite {
   func syncSpec() throws {
     try spec {
       it("accepts main-actor traits", .enabled(if: true), Testing.ConditionTrait.requiresService) {}

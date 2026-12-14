@@ -9,7 +9,7 @@ private final class ConditionalFixtureValue {
   init(branch: Int) { self.branch = branch }
 }
 
-struct ConditionalHookTests: SwiftTestingSuite {
+struct ConditionalHookTests: Rundown.Suite {
   @Test func syncDisabledHooksLeaveTheHostAndExamplesRunning() throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
 

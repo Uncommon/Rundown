@@ -68,7 +68,8 @@ func publicMixedConditionGroup() -> ExampleGroup<AsyncCall> {
   }
 }
 
-struct PublicHostedClient: SwiftTestingSuite {
+@Suite(.rundownPaths)
+struct PublicHostedClient: Rundown.Suite {
   @Test(.enabled(if: true))
   func runsMixedConditionsInsideAnUnchangedHostTest() async throws {
     try await spec("host") { publicMixedConditionGroup() }

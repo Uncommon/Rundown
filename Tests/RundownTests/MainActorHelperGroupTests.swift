@@ -2,9 +2,9 @@ import XCTest
 import Rundown  // Not @testable, so this only sees the public API
 
 // Shared groups for main actor specs. The DSL functions for the main actor are
-// members of `MainActorSuite`, so helpers that build groups need to be members
+// members of `MainActorDSL`, so helpers that build groups need to be members
 // of a type that conforms to it, rather than free functions: a protocol that
-// extends `MainActorSuite` for helpers shared between test classes, or a small
+// extends `MainActorDSL` for helpers shared between test classes, or a small
 // type of their own for a namespace. Inside them no closure needs marking
 // with `@MainActor`.
 
@@ -15,7 +15,7 @@ private func isolatedRecord(_ log: Box<[String]>, _ entry: String) {
 }
 
 /// Helpers that any test class can adopt
-protocol SharedSearchGroups: MainActorSuite {}
+protocol SharedSearchGroups: MainActorDSL {}
 
 extension SharedSearchGroups {
   @ExampleBuilder<SyncMainCall>
@@ -60,7 +60,7 @@ extension SharedSearchGroups {
 }
 
 /// A namespace for groups that aren't tied to a test class
-struct SharedGroups: MainActorSuite {
+struct SharedGroups: MainActorDSL {
   @ExampleBuilder<SyncMainCall>
   func group(_ log: Box<[String]>) -> ExampleGroup<SyncMainCall> {
     context("namespace") {

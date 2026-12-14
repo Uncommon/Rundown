@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct InheritedHookTests: SwiftTestingSuite {
+struct InheritedHookTests: Rundown.Suite {
   @Test
   func inheritedHooksKeepConcurrentBranchesSeparate() async throws {
     let insideRoot = TaskLocal(wrappedValue: false)

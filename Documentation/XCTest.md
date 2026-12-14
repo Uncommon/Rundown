@@ -38,4 +38,4 @@ An `XCTSkip` ends the affected example or group while siblings continue. Example
 
 ## Protocol conformance
 
-If your test case class cannot subclass `Rundown.TestCase`, you can instead conform to `MainActorSuite`, build a `describe`/`context` group, and call `try group.runActivity(under: self)`. Subclassing `Rundown.TestCase` also adds the full path to failure messages.
+If your test case class cannot subclass `Rundown.TestCase`, you can instead conform to `MainActorDSL`, build a `describe`/`context` group, and call `try group.runActivity(under: self)`. Subclassing `Rundown.TestCase` also adds the full path to failure messages.

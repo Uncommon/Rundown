@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct SelectionTests: SwiftTestingSuite {
+struct SelectionTests: Rundown.Suite {
   private func build(_ events: OSAllocatedUnfairLock<[String]>, activeFocus: Bool) -> ExampleGroup<SyncCall> {
     describe("Selection") {
       beforeAll { events.withLock { $0.append("setup") } }

@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-private struct ImportedConditionHost: SwiftTestingSuite {}
+private struct ImportedConditionHost: Rundown.Suite {}
 
 enum ImportedConditionRunner: CaseIterable, Sendable {
   case plain, hosted

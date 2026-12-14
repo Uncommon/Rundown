@@ -55,7 +55,7 @@ final class DeclarationLocationTests: XCTestCase {
   }
 }
 
-final class MainActorDeclarationLocationTests: XCTestCase, MainActorSuite {
+final class MainActorDeclarationLocationTests: XCTestCase, MainActorDSL {
   @MainActor
   func testMainActorHookPromotionKeepsOriginalDeclaration() {
     let line = #line + 1

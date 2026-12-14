@@ -24,7 +24,7 @@ try spec("Cart") {
 }
 ```
 
-Groups can be built in helper functions and reused. Put `MainActor` isolated helpers in a type conforming to the `MainActorSuite` protocol.
+Groups can be built in helper functions and reused. Put `MainActor` isolated helpers in a type conforming to the `MainActorDSL` protocol.
 
 ## Hooks
 

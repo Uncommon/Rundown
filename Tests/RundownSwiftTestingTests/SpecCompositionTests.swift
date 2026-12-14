@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct SpecCompositionTests: SwiftTestingSuite {
+struct SpecCompositionTests: Rundown.Suite {
   @TaskLocal private static var fixture: String?
 
   private func selectedGroup(_ trace: OSAllocatedUnfairLock<[String]>,

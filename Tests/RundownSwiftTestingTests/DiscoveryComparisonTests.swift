@@ -61,7 +61,7 @@ struct DiscoveryComparisonFixture: Sendable {
   }
 }
 
-struct DiscoveryComparisonTests: SwiftTestingSuite {
+struct DiscoveryComparisonTests: Rundown.Suite {
   @Test func hostAdapterBaseline() async throws {
     let fixture = DiscoveryComparisonFixture()
     let issues = OSAllocatedUnfairLock(initialState: 0)
@@ -94,7 +94,7 @@ struct DiscoveryComparisonTests: SwiftTestingSuite {
 }
 
 @MainActor
-final class MainActorDiscoveryComparisonFixture: MainActorSuite {
+final class MainActorDiscoveryComparisonFixture: MainActorDSL {
   private(set) var trace: [String] = []
 
   @ExampleBuilder<AsyncMainCall>
@@ -118,7 +118,7 @@ final class MainActorDiscoveryComparisonFixture: MainActorSuite {
   }
 }
 
-struct MainActorDiscoveryComparisonTests: MainActorSwiftTestingSuite {
+struct MainActorDiscoveryComparisonTests: Rundown.MainActorSuite {
   @Test func mainActorBaseline() async throws {
     let fixture = MainActorDiscoveryComparisonFixture()
 

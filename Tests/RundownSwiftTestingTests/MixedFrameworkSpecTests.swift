@@ -5,7 +5,7 @@ import XCTest
 
 private struct ExampleFailure: Error {}
 
-struct SwiftTestingWithXCTestImported: SwiftTestingSuite {
+struct SwiftTestingWithXCTestImported: Rundown.Suite {
   @Test func namedSyncSpecRecordsTheFullPath() throws {
     try withKnownIssue {
       try spec("Named sync spec") {

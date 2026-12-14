@@ -252,9 +252,9 @@ final class ExampleNodeTests: XCTestCase {
   }
 }
 
-// The main-actor DSL functions are members of MainActorSuite, which would
+// The main-actor DSL functions are members of MainActorDSL, which would
 // shadow the free functions above, so these live in their own class.
-final class ExampleNodeMainActorTests: XCTestCase, MainActorSuite {
+final class ExampleNodeMainActorTests: XCTestCase, MainActorDSL {
   @MainActor
   func testMainActorGroups() {
     let sync = (describe("Main") {

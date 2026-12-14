@@ -32,7 +32,7 @@ private enum CompositionIssueProbe {
   }
 }
 
-struct SynchronousAroundHookSpecTests: SwiftTestingSuite {
+struct SynchronousAroundHookSpecTests: Rundown.Suite {
   @Test(CompositionIssueProbe.capture, arguments: [false, true])
   func asyncSpecReportsTheWrapperDeclarationBeforeSetup(peer: Bool) async throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())

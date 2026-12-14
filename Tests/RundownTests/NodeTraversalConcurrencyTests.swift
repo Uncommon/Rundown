@@ -174,7 +174,7 @@ final class NodeTraversalConcurrencyTests: XCTestCase {
   }
 }
 
-final class NodeTraversalMainActorConcurrencyTests: XCTestCase, MainActorSuite {
+final class NodeTraversalMainActorConcurrencyTests: XCTestCase, MainActorDSL {
   /// Main actor groups can't be concurrent, which has to be reported before
   /// anything runs.
   @MainActor

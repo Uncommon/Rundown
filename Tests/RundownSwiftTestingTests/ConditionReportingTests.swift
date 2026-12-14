@@ -59,7 +59,7 @@ private enum ConditionIssueProbe {
   }
 }
 
-struct ConditionReportingTests: SwiftTestingSuite {
+struct ConditionReportingTests: Rundown.Suite {
   @Test(arguments: SuspendedConditionHookPhase.allCases)
   func cancellationWhileAConditionIsSuspendedPreventsSetupAndPreservesCleanup(_ phase: SuspendedConditionHookPhase) async throws {
     let suspension = ConditionSuspension()

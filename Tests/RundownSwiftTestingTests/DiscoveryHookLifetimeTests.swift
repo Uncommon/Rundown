@@ -58,7 +58,7 @@ struct DiscoveryHookLifetimeSpec {
   }
 }
 
-struct DiscoveryHookLifetimeTests: SwiftTestingSuite {
+struct DiscoveryHookLifetimeTests: Rundown.Suite {
   @Test func hostHookTrace() async throws {
     try await spec("DiscoveryHookLifetimeSpec") { return DiscoveryHookLifetimeSpec().spec }
   }

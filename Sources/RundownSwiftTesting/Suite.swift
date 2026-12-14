@@ -18,7 +18,7 @@
 /// import Testing
 ///
 /// @Suite(.rundownPaths)
-/// struct CartTests: SwiftTestingSuite {
+/// struct CartTests: Rundown.Suite {
 ///   @Test func totalsItems() throws {
 ///     try spec("Cart") {
 ///       it("adds the prices") {
@@ -34,9 +34,7 @@
 /// receive a single path comment.
 ///
 /// Synchronous specs run `.concurrent` groups serially to preserve the host test context.
-public protocol SwiftTestingSuite {}
-
-public extension SwiftTestingSuite {
+public extension Rundown.Suite {
   // Prefer the async overload in async contexts so the solver can type-check
   // a large spec body once.
   @_disfavoredOverload

@@ -1,13 +1,13 @@
 # Swift Testing integration
 
-Use the `RundownSwiftTesting` module, conform to `SwiftTestingSuite`, and call `spec` inside a `@Test` function.
+Use the `RundownSwiftTesting` module, conform to `Rundown.Suite`, and call `spec` inside a `@Test` function.
 
 ```swift
 import RundownSwiftTesting
 import Testing
 
 @Suite(.rundownPaths)
-struct CartTests: SwiftTestingSuite {
+struct CartTests: Rundown.Suite {
   @Test func calculatesTotal() throws {
     try spec("Cart") {
       context("when empty") {
@@ -32,7 +32,7 @@ private struct Cart {
 
 For non-`async` tests, the `.rundownPaths` trait is required on the `@Suite` macro in order to add full paths to failure messages.
 
-For `@MainActor` tests, conform to `MainActorSwiftTestingSuite`.
+For `@MainActor` tests, conform to `Rundown.MainActorSuite`.
 
 If you have `try` inside an `#expect()` call, the compiler may fail to type check the expression. To avoid this, use a local variable to move the `try` outside the `#expect`.
 

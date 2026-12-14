@@ -67,7 +67,7 @@ struct DiscoverySelectionLeafSpec {
   var spec: SpecBody { return DiscoverySelectionFixture().build() }
 }
 
-struct DiscoverySelectionTests: SwiftTestingSuite {
+struct DiscoverySelectionTests: Rundown.Suite {
   @Test func hostSelectionBaseline() async throws {
     let fixture = DiscoverySelectionFixture()
     try await spec("Host selection baseline", builder: fixture.build)

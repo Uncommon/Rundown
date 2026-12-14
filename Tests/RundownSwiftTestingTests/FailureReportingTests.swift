@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct FailureReportingTests: SwiftTestingSuite {
+struct FailureReportingTests: Rundown.Suite {
   private struct HookFailure: Error {}
 
   @Test func syncSpecRecordsHookFailuresAndContinuesTeardown() throws {
