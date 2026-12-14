@@ -122,9 +122,10 @@ extension ExampleNode {
     }
   }
 
-  /// Checks a child before entering its peer lifecycle. Condition failures open
-  /// a reporting scope; enabled/disabled results do not add empty activities or
-  /// change the existing activity and path structure of hooks and examples.
+  /// Returns whether this node may run, checking its conditions before the
+  /// parent's peer hooks and wrappers. Returns false if the run is already stopping or
+  /// a condition disables or fails; throws failures the reporter propagates.
+  /// Only a failed condition opens a reporting scope for the node.
   @DeAsyncRD
   fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
@@ -141,14 +142,20 @@ extension ExampleNode {
         catch { propagated = error }
       }
 
-      if case .failed = result { await reporter.scope(for: self, report) }
-      else { await report() }
+      if case .failed = result {
+        await reporter.scope(for: self, report)
+      }
+      else {
+        await report()
+      }
     }
     if let propagated { throw propagated }
     return enabled
   }
 
-  /// False conditions are local omissions, never host skip/cancellation errors.
+  /// Reports a condition result and returns whether this element is enabled.
+  /// Disabling is logged without skipping the host test. Failures are recorded
+  /// or thrown according to the reporter's policy.
   fileprivate func handleConditionResult(_ result: ConditionResult, _ reporter: any Reporter) throws -> Bool {
     switch result {
       case .enabled:
@@ -472,6 +479,9 @@ extension ExampleNode {
 
 #if canImport(Darwin) && compiler(>=6.4)
 extension ExampleNode {
+  /// Checks root conditions before running the shared `beforeAll`/`afterAll`
+  /// lifecycle around `cases`. Calls `cases` only if the root is enabled and
+  /// setup succeeds. Generated case copies omit these conditions and hooks.
   package func runDiscoveryRootHooks(with reporter: any Reporter, _ cases: () async throws -> Void) async throws {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
@@ -552,8 +562,10 @@ extension ExampleNode {
 }
 
 extension ExampleNode {
-  /// Reject incompatible selected wrappers before any setup, examples, or
-  /// fixtures run. Report at the wrapper's declaration, with its full path.
+  /// Checks whether selected "around" hooks can wrap asynchronous execution.
+  /// A synchronous "around" hook produces a `SynchronousAroundHookError` before setup.
+  /// Returns false if stopping or a conflict is recorded; throws if the
+  /// reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
@@ -568,8 +580,11 @@ extension ExampleNode {
     return false
   }
 
-  /// Sync runs inspect the selected tree before evaluating any predicates or
-  /// entering setup, including conditions on cleanup hooks.
+  /// Checks whether all selected conditions support synchronous evaluation,
+  /// including cleanup-hook conditions, without evaluating any predicates.
+  /// An async-only condition produces an `AsynchronousConditionError` before
+  /// setup. Returns false if stopping or a conflict is recorded; throws if the
+  /// reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
