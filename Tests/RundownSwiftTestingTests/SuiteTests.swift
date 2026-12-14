@@ -2,7 +2,7 @@ import os
 import RundownSwiftTesting
 import Testing
 
-struct SwiftTestingSuiteTests: SwiftTestingSuite {
+struct SuiteTests: Rundown.Suite {
   @Test func testSyncSpecPreservesHostContext() throws {
     let host = try #require(Test.current?.id)
     let order = OSAllocatedUnfairLock(initialState: [Int]())

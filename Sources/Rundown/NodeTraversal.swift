@@ -38,7 +38,10 @@ extension ExampleNode {
     else { return }
     await checkCanRun()
     try await runInRootScope(reporter) {
-      guard try await validateAsyncComposition(reporter)
+      guard try await validateComposition(reporter)
+      else { return }
+      guard !reporter.shouldStop,
+            try handleConditionResult(await evaluateConditions(), reporter)
       else { return }
       try await traverse(reporter)
     }
@@ -81,7 +84,7 @@ extension ExampleNode {
 
   /// What happened to a node that ran in its own scope
   fileprivate enum Outcome {
-    /// Ran to completion with no issues
+    /// Finished without issues, including an omitted disabled hook
     case completed
     /// A skip, in a place where a skip is not a failure
     case skipped
@@ -109,12 +112,70 @@ extension ExampleNode {
     let hooks = inherited.including(self)
     try await withGroupHooks(reporter) {
       let error = await forEachChild(selected, concurrently: concurrent) { child in
+        guard try await child.checkChildConditions(reporter)
+        else { return }
         try await self.runAround(self.selectedHooks(.aroundEachPeer)[...], reporter) {
           try await self.runElement(child, reporter, inheriting: hooks)
         }
       }
       if let error { throw error }
     }
+  }
+
+  /// Checks a child before entering its peer lifecycle. Condition failures open
+  /// a reporting scope; enabled/disabled results do not add empty activities or
+  /// change the existing activity and path structure of hooks and examples.
+  @DeAsyncRD
+  fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
+    guard !reporter.shouldStop
+    else { return false }
+    guard !conditions.isEmpty
+    else { return true }
+
+    var enabled = false
+    var propagated: (any Error)?
+    await withPath {
+      let result = await evaluateConditions()
+      let report: () async -> Void = {
+        do { enabled = try handleConditionResult(result, reporter) }
+        catch { propagated = error }
+      }
+
+      if case .failed = result { await reporter.scope(for: self, report) }
+      else { await report() }
+    }
+    if let propagated { throw propagated }
+    return enabled
+  }
+
+  /// False conditions are local omissions, never host skip/cancellation errors.
+  fileprivate func handleConditionResult(_ result: ConditionResult, _ reporter: any Reporter) throws -> Bool {
+    switch result {
+      case .enabled:
+        return true
+      case .disabled(let metadata):
+        reporter.disabled(metadata, at: self)
+        return false
+      case .failed(let error, let sourceLocation):
+        if case .failed(let propagated?) = outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
+        return false
+    }
+  }
+
+  private func outcomeOfConditionError(_ error: any Error, _ sourceLocation: DeclarationLocation?,
+                                       _ reporter: any Reporter) -> Outcome {
+    let kind = reporter.classifyConditionError(error)
+    guard kind != .alreadyReported
+    else { return .failed(nil) }
+
+    if kind == .skip {
+      _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
+      return .failed(nil)
+    }
+    let decision = reporter.report(error, kind: .failure, at: self,
+                                   sourceLocation: sourceLocation ?? declarationLocation)
+
+    return .failed(decision == .propagate ? error : nil)
   }
 
   @DeAsyncRD
@@ -261,6 +322,25 @@ extension ExampleNode {
 
     await withPath {
       await reporter.scope(for: self) {
+        if case .hook(let phase) = kind {
+          switch await evaluateConditions() {
+            case .enabled: break
+            case .disabled(let metadata):
+              reporter.disabled(metadata, at: self)
+              // A skipped outcome would abandon setup rather than omit one hook.
+              return
+            case .failed(let error, let sourceLocation):
+              outcome = outcomeOfConditionError(error, sourceLocation, reporter)
+              return
+          }
+          switch phase {
+            case .beforeAll, .beforeEach, .beforeEachPeer:
+              // A suspended condition may return after the host is cancelled.
+              guard !reporter.shouldStop
+              else { return }
+            default: break
+          }
+        }
         do {
           try await FixtureExecution.$shouldStop.withValue({ reporter.shouldStop }) {
             try await callBody()
@@ -337,6 +417,22 @@ extension ExampleNode {
     guard let hook = hooks.first
     else { return try await inner() }
 
+    if !hook.conditions.isEmpty {
+      var result = ConditionResult.enabled
+      await hook.withPath { result = await hook.evaluateConditions() }
+      switch result {
+        case .enabled: break
+        case .disabled(let metadata):
+          reporter.disabled(metadata, at: hook)
+          return try await runAround(hooks.dropFirst(), reporter, inner: inner)
+        case .failed(let error, let sourceLocation):
+          if case .failed(let propagated?) = hook.outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
+          return
+      }
+    }
+    guard !reporter.shouldStop
+    else { return }
+
     // The hook gets a callback that runs everything inside it. If that
     // callback throws, the error goes up through the hook's own code, which
     // can let it pass or throw something else. When an error comes out of
@@ -380,7 +476,10 @@ extension ExampleNode {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
     try await runInRootScope(reporter) {
-      guard try await validateAsyncComposition(reporter)
+      guard try await validateComposition(reporter)
+      else { return }
+      guard !reporter.shouldStop,
+            try handleConditionResult(await evaluateConditions(), reporter)
       else { return }
       try await withGroupHooks(reporter) {
         // Each generated case enters its own traversal and path.
@@ -455,7 +554,7 @@ extension ExampleNode {
 extension ExampleNode {
   /// Reject incompatible selected wrappers before any setup, examples, or
   /// fixtures run. Report at the wrapper's declaration, with its full path.
-  fileprivate func validateAsyncComposition(_ reporter: any Reporter) async throws -> Bool {
+  fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
     guard let conflict = firstSynchronousAroundHook()
@@ -469,8 +568,25 @@ extension ExampleNode {
     return false
   }
 
-  // Sync traversal can run sync wrappers and needs no composition check.
-  fileprivate func validateAsyncComposition(_ reporter: any Reporter) throws -> Bool { true }
+  /// Sync runs inspect the selected tree before evaluating any predicates or
+  /// entering setup, including conditions on cleanup hooks.
+  fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
+    guard !reporter.shouldStop
+    else { return false }
+    guard let conflict = firstAsyncOnlyCondition()
+    else { return true }
+
+    let target = conflict.node
+    let error = AsynchronousConditionError(path: (conflict.ancestors + [target]).map(\.description))
+    let path = conflict.ancestors + (target.isAroundHook ? [] : [target])
+    let decision = ExampleRunner.$elementStack.withValue(path) {
+      reporter.report(error, kind: .failure, at: target,
+                      sourceLocation: conflict.sourceLocation ?? target.declarationLocation)
+    }
+
+    if decision == .propagate { throw error }
+    return false
+  }
 
   /// Async: any group can run from anywhere, because main-actor bodies are
   /// awaited.

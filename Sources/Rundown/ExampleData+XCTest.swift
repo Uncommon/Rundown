@@ -4,7 +4,7 @@ import OSLog
 
 /// This subclass of `XCTestCase` is necessary in order to include the full
 /// example description when recording an issue.
-open class TestCase: XCTestCase, MainActorSuite {
+open class TestCase: XCTestCase, MainActorDSL {
   let logger = Logger(subsystem: "Rundown", category: "TestCase")
 
   /// Adds the full test element description to the issue before recording
@@ -169,7 +169,8 @@ struct XCTestReporter: Reporter, @unchecked Sendable {
   /// Records an error as an issue on the test, with the full path of the
   /// element that threw. This is called while that element is still the
   /// current one, so that the path is right.
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
     switch kind {
       case .alreadyReported:
         break
@@ -177,7 +178,7 @@ struct XCTestReporter: Reporter, @unchecked Sendable {
         let message = (error as? XCTSkip)?.message.map { ": (\($0))" } ?? ""
         ExampleRunner.logger.info("Skipped \"\(ExampleRunner.current?.description ?? node.description)\"\(message)")
       case .failure:
-        let location = node.declarationLocation.map {
+        let location = sourceLocation.map {
           XCTSourceCodeLocation(filePath: $0.filePath, lineNumber: $0.line)
         }
         // It's not clear if this should be .thrownError or .uncaughtException

@@ -17,7 +17,7 @@ private enum FixtureAssertionProbe {
 }
 
 @Suite(FixtureAssertionProbe.capture, .rundownPaths)
-struct FixtureSpecTests: SwiftTestingSuite {
+struct FixtureSpecTests: Rundown.Suite {
   @Test func recordsOriginalErrorsWithPhasePaths() throws {
     let paths = OSAllocatedUnfairLock(initialState: [String]())
     let events = OSAllocatedUnfairLock(initialState: [String]())
@@ -129,7 +129,7 @@ private final class UIFixtureValue {
   var count = 0
 }
 
-struct MainActorFixtureSpecTests: MainActorSwiftTestingSuite {
+struct MainActorFixtureSpecTests: Rundown.MainActorSuite {
   @Test func syncAndAsyncMainActorFixtures() async throws {
     var cleanups = 0
     let sync = MainActorFixture { UIFixtureValue() } cleanup: { value in

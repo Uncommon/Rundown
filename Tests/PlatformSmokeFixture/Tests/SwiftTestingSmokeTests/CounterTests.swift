@@ -6,7 +6,7 @@ private final class Counter {
 }
 
 @Suite(.rundownPaths)
-struct CounterTests: SwiftTestingSuite {
+struct CounterTests: Rundown.Suite {
   @Test func synchronousFixture() throws {
     let counter = Fixture { Counter() }
     try spec("Counter") {
@@ -39,7 +39,7 @@ struct CounterTests: SwiftTestingSuite {
 }
 
 @Suite(.rundownPaths)
-struct MainActorCounterTests: MainActorSwiftTestingSuite {
+struct MainActorCounterTests: Rundown.MainActorSuite {
   @Test func mainActorFixture() async throws {
     let counter = AsyncMainActorFixture { Counter() }
     try await spec("Main-actor counter") {

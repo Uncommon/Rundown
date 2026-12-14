@@ -60,6 +60,9 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Run trait API probes
+        run: python3 Tests/TraitAPIProbes/run.py --require-swift '${{ matrix.swift }}'
+
       - name: Resolve SwiftSyntax version
         env:
           SWIFT_SYNTAX_VERSION: ${{ matrix.syntax }}

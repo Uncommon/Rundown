@@ -47,7 +47,8 @@ final class RecordingReporter: Reporter, @unchecked Sendable {
     error is TestSkip ? .skip : .failure
   }
 
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
     lock.withLock {
       let path = (stack + (stack.last == node.name ? [] : [node.name])).joined(separator: "/")
       _events.append("\(kind) \(path)")

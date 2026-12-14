@@ -165,7 +165,7 @@ public func xIt<Value>(_ description: String,
 
 // MARK: - Main-actor examples
 
-public extension MainActorSuite {
+public extension MainActorDSL {
   @DeAsyncRD
   @_disfavoredOverload
   func it<Value>(_ description: String,

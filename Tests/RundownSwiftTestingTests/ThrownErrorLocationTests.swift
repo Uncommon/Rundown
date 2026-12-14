@@ -43,7 +43,7 @@ private func sharedFailures() -> ExampleGroup<SyncCall> {
   it("example") { throw LocatedFailure(line: line) }
 }
 
-struct ThrownErrorLocationTests: SwiftTestingSuite {
+struct ThrownErrorLocationTests: Rundown.Suite {
   @Test(ThrownIssueProbe.capture)
   func syncHooksAndExamplesUseTheirDeclarations() throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
@@ -166,7 +166,7 @@ struct ThrownErrorLocationTests: SwiftTestingSuite {
   }
 }
 
-struct MainActorThrownErrorLocationTests: MainActorSwiftTestingSuite {
+struct MainActorThrownErrorLocationTests: Rundown.MainActorSuite {
   @ExampleBuilder<SyncMainCall>
   private func sharedSetup() -> ExampleGroup<SyncMainCall> {
     let line = #line + 1

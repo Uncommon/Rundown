@@ -41,7 +41,14 @@ struct SwiftTestingReporter: Reporter {
     return .failure
   }
 
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+  func classifyConditionError(_ error: any Error) -> ErrorKind {
+    // Swift Testing skips represent host cancellation, including Test.cancel
+    // before a parameterized function has entered any individual case.
+    classify(error)
+  }
+
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
     if kind == .skip {
       // A child can observe cancellation before the rest of the run does.
       receivedCancellation.withLock { $0 = true }
@@ -60,7 +67,7 @@ struct SwiftTestingReporter: Reporter {
       path.append(node.description)
     }
     let comment = Comment(rawValue: path.joined(separator: ", "))
-    if let location = node.declarationLocation {
+    if let location = sourceLocation {
       Issue.record(error, comment,
                    sourceLocation: SourceLocation(fileID: location.fileID,
                                                   filePath: location.filePath,

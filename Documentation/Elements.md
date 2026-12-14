@@ -1,0 +1,120 @@
+# Rundown elements
+
+The same elements work with [Swift Testing](SwiftTesting.md) and [XCTest](XCTest.md). Examples below use Swift Testing assertions.
+
+## Examples and groups
+
+Tests are organized into examples and groups:
+
+- An **example** is a test body, with a description of the behavior it checks. Examples are created with `it`.
+- A **group** collects related examples and can contain other groups. Groups are created with `describe` (identifying a feature) or `context` (identifying a scenario). The distiction between the two is only conceptual; they function the same.
+
+Example and group descriptions form a sentence identifying each example, such as "Cart, with two items, adds the prices" as seen below.
+
+Call the `spec` function inside a Swift Testing or XCTest test function. It creates the outer group, then executes the examples, and any supporting setup and cleanup, declared inside its closure:
+
+```swift
+try spec("Cart") {
+  context("with two items") {
+    let cart = Cart(prices: [19, 23])
+    it("adds the prices") {
+      #expect(cart.total == 42)
+    }
+  }
+}
+```
+
+Groups can be built in helper functions and reused. Put `MainActor` isolated helpers in a type conforming to the `MainActorDSL` protocol.
+
+## Hooks
+
+Hooks define setup and cleanup steps:
+
+| Hooks | Scope |
+| --- | --- |
+| `beforeAll`, `afterAll` | Once for their group |
+| `beforeEach`, `afterEach` | Every example, including nested examples |
+| `beforeEachPeer`, `afterEachPeer` | Each immediate child; a nested group is one unit |
+| `aroundEach`, `aroundEachPeer` | Wrap the corresponding setup, example or group, and cleanup |
+
+Outer per-example setup runs first; cleanup unwinds from inner groups outward. "Around" hooks receive a callback for the inner lifecycle, letting setup and cleanup share one scope. For example:
+
+```swift
+let lock = NSRecursiveLock()
+
+aroundEach("shared resource") { run in
+  lock.lock()
+  defer { lock.unlock() }
+  try run()
+}
+```
+
+## Fixtures
+
+A `Fixture` supplies a fresh value to each example that runs:
+
+```swift
+final class Counter {
+  var value = 0
+}
+
+let counter = Fixture { Counter() }
+
+try spec("Counter") {
+  it("increments its value", using: counter) { counter in
+    counter.value += 1
+    #expect(counter.value == 1)
+  }
+  it("starts the next example at zero", using: counter) { counter in
+    #expect(counter.value == 0)
+  }
+}
+```
+
+The factory runs after `beforeEach`. An optional `cleanup:` closure runs after the example, before `afterEach`, including when the example throws. No fixture is created for an example that does not run.
+
+Use `AsyncFixture`, `MainActorFixture`, or `AsyncMainActorFixture` when the factory or cleanup needs those capabilities.
+
+## Traits
+
+Traits are modifiers that can be added to any test element. The currently implemented traits control selection and execution. Pass them after an element's description, as in `it("adds the prices", .focused) { ... }`.
+
+#### Focus and exclusion
+
+`.focused` limits execution to focused examples or groups and their enclosing hooks. If any elements are focused, then only they will run; if no elements are focused, then all will run. `.excluded` leaves an element out, even if it contains focused descendants. The shortcuts `fIt`, `fContext`, and `fDescribe` focus elements; their `x` counterparts exclude them. Groups with no selected children do not run their hooks.
+
+#### Conditions
+
+Use `.enabled(if:)`, `.disabled(if:)`, or unconditional `.disabled("reason")`. Closure forms such as `.enabled { ... }` also accept async predicates.
+
+A false group condition omits its subtree; a false example condition omits that example before its hooks and fixture run. Multiple conditions are checked in declaration order until one returns false or throws. A thrown predicate is a failure. False conditions are logged without skipping the host test.
+
+Disabling a hook omits only that hook. Setup and cleanup conditions are independent; use an around hook, as above, when one condition should control both. A disabled around hook still runs the inner lifecycle.
+
+For custom conditions, implement `SyncConditionTrait.evaluateSynchronously()` or `AsyncConditionTrait.evaluate()`. Optional `MetadataTrait.traitMetadata` supplies reasons and source locations. [Swift Testing conditions](SwiftTesting.md#reusing-swift-testing-traits) can also be reused directly.
+
+Results should remain stable throughout a run, but Rundown may evaluate conditions multiple times or concurrently. Put setup and mutation in hooks or fixtures.
+
+#### Concurrent execution
+
+Groups run children in order by default. The `.concurrent` trait allows independent children to overlap. Use separate fixtures for concurrent examples. The Swift Testing synchronous adapter and XCTest activity runner execute children serially; async main-actor groups require serial execution.
+
+## Failures and paths
+
+If an exception is thrown during setup (eg in `beforeAll` or `beforeEach`), it prevents the affected group or example from running. Cleanup still runs, including remaining cleanup hooks if one fails, and independent siblings continue. Framework-specific skip behavior is described in the integration guides.
+
+Use `ExampleRunner.current?.description` inside a hook or example to get its full description path. Condition trait errors use the condition's source location when available.
+
+When a helper function builds a group, errors point to declarations inside that helper. If you wrap an element function, forward location arguments so errors point to the wrapper's caller:
+
+```swift
+func example(_ description: String,
+             fileID: String = #fileID,
+             filePath: String = #filePath,
+             line: Int = #line,
+             column: Int = #column,
+             execute: @escaping SyncCall.Callback) -> It<SyncCall> {
+  it(description, fileID: fileID, filePath: filePath,
+     line: line, column: column, execute: execute)
+}
+```

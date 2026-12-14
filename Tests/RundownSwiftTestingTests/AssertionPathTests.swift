@@ -16,7 +16,7 @@ private enum AssertionProbe {
   }
 }
 
-struct AsyncAssertionPathTests: SwiftTestingSuite {
+struct AsyncAssertionPathTests: Rundown.Suite {
   @Test(AssertionProbe.capture)
   func asyncSpecAddsPathsToNativeAssertions() async throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
@@ -82,7 +82,7 @@ struct AsyncAssertionPathTests: SwiftTestingSuite {
 }
 
 @Suite(AssertionProbe.capture, .rundownPaths)
-struct SuiteAssertionPathTests: SwiftTestingSuite {
+struct SuiteAssertionPathTests: Rundown.Suite {
   @Test func syncSpecUsesSuiteTrait() throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
     let assertionLocation = SourceLocation(fileID: #fileID, filePath: #filePath, line: #line, column: #column)

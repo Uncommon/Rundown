@@ -11,11 +11,8 @@ import Rundown
 ///
 /// Sync specs run `.concurrent` groups serially. Async specs reject
 /// `.concurrent` on main-actor groups before running their hooks.
-@MainActor
-public protocol MainActorSwiftTestingSuite: MainActorSuite {}
-
-public extension MainActorSwiftTestingSuite {
-  // Keep the sync overloads favored equally with MainActorSuite's so that
+public extension Rundown.MainActorSuite {
+  // Keep the sync overloads favored equally with MainActorDSL's so that
   // sync tests select the Swift Testing reporter.
   func spec(@ExampleBuilder<SyncMainCall> builder: @Sendable @MainActor () -> ExampleGroup<SyncMainCall>,
             function: String = #function) throws {

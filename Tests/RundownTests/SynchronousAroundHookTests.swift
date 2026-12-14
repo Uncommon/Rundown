@@ -107,7 +107,7 @@ final class SynchronousAroundHookTests: XCTestCase {
   }
 }
 
-final class MainActorSynchronousAroundHookTests: XCTestCase, MainActorSuite {
+final class MainActorSynchronousAroundHookTests: XCTestCase, MainActorDSL {
   @MainActor
   func testAsyncMainActorRunRejectsSyncWrappersBeforeSetup() async throws {
     var events: [String] = []

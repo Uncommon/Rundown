@@ -13,7 +13,7 @@ private final class SpecLog {
 
 private struct MainActorSpecFailure: Error {}
 
-struct MainActorSpecTests: MainActorSwiftTestingSuite {
+struct MainActorSpecTests: Rundown.MainActorSuite {
   @Test func testSyncSpec() throws {
     MainActor.preconditionIsolated()
     let log = SpecLog()

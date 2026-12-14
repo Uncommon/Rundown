@@ -12,7 +12,7 @@ func withRundownAssertionPaths(_ body: @Sendable () async throws -> Void) async 
 public extension Testing.Trait where Self == IssueHandlingTrait {
   /// Adds the current Rundown path to failed `#expect` and `#require` assertions.
   ///
-  /// Apply `@Suite(.rundownPaths)` once to a `SwiftTestingSuite` that uses
+  /// Apply `@Suite(.rundownPaths)` once to a `Rundown.Suite` that uses
   /// synchronous `spec` calls. Async `spec` calls install the same handler
   /// automatically. Swift Testing's issue scoping API is async, so sync specs
   /// rely on the host to install the handler before they run.

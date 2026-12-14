@@ -1,8 +1,9 @@
 /// How a traversal of an `ExampleNode` tree talks to whatever is running it.
 ///
 /// The traversal owns the control flow: what runs, in what order, and what a
-/// failure or a skip does to the rest of the run (see "Error and skip rules"
-/// in Documentation/Roadmap.md). A reporter supplies what depends on the host:
+/// failure or a skip does to the rest of the run (see Documentation/Elements.md
+/// and the framework integration guides). A reporter supplies what depends on
+/// the host:
 ///
 /// - a **scope** around each node, such as an `XCTContext` activity, which has
 ///   to wrap the node's execution because it takes a closure;
@@ -31,6 +32,11 @@ package protocol Reporter: Sendable {
   /// Whether an error is a new failure, an already reported failure, or a skip.
   func classify(_ error: any Error) -> ErrorKind
 
+  /// A thrown predicate is a failure unless already reported. Hosts can
+  /// preserve a genuine cancellation signal here, including at function scope
+  /// where no test case exists yet to mark the current task as cancelled.
+  func classifyConditionError(_ error: any Error) -> ErrorKind
+
   /// Called for a new failure or skip thrown by a node's own code, in the
   /// scope of that node, except for around hooks, which have no scope.
   /// The returned decision says whether the traversal should rethrow the
@@ -38,7 +44,13 @@ package protocol Reporter: Sendable {
   ///
   /// This is also where a reporter logs a skip. The traversal ignores the
   /// returned decision for skips.
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision
+  /// `sourceLocation` identifies the condition when its evaluation threw an
+  /// error; ordinary body failures use the node's declaration.
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision
+
+  /// Reports local disabling without cancelling or skipping the host test.
+  func disabled(_ metadata: TraitMetadata, at node: ExampleNode)
 
   /// Whether groups with the `.concurrent` trait run their children at once.
   /// If not, the trait is ignored and they run one after another. The XCTest
@@ -52,6 +64,25 @@ package protocol Reporter: Sendable {
 }
 
 extension Reporter {
+  package func classifyConditionError(_ error: any Error) -> ErrorKind {
+    classify(error) == .alreadyReported ? .alreadyReported : .failure
+  }
+
+  package func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+    report(error, kind: kind, at: node, sourceLocation: node.declarationLocation)
+  }
+
+  package func disabled(_ metadata: TraitMetadata, at node: ExampleNode) {
+    var path = ExampleRunner.current?.path ?? []
+    if path.isEmpty || node.isAroundHook { path.append(node.description) }
+
+    let reason = metadata.comments.isEmpty ? "" : ": " + metadata.comments.joined(separator: "; ")
+    let location = metadata.sourceLocation ?? node.declarationLocation
+    let origin = location.map { " (\($0.filePath):\($0.line):\($0.column))" } ?? ""
+
+    ExampleRunner.logger.info("Disabled \"\(path.joined(separator: ", "), privacy: .public)\"\(reason, privacy: .public)\(origin, privacy: .public)")
+  }
+
   package var allowsConcurrency: Bool { true }
   package var shouldStop: Bool { false }
 }
@@ -89,7 +120,8 @@ struct PlainReporter: Reporter {
 
   func classify(_ error: any Error) -> ErrorKind { .failure }
 
-  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode) -> ErrorHandlingDecision {
+  func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
+              sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
     .propagate
   }
 }

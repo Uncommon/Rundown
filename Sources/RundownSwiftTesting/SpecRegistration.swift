@@ -64,7 +64,7 @@ public enum _SpecRegistration {
                                let root = S().spec.named(String(describing: spec)).node
                                // Diagnose the full tree once, before case selection removes branches.
                                root.warnAboutExcludedFocus()
-                               let cases = DiscoveryCase.makeCases(in: root.withoutGroupHooks,
+                               let cases = DiscoveryCase.makeCases(in: root.withoutDiscoveryRootLifecycle,
                                                                    unit: unit, path: [root.description], indices: [])
                                scope.root.withLock { $0 = cases.isEmpty ? nil : root }
                                return cases
@@ -126,7 +126,7 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
   }
 }
 
-private struct DiscoveryCase: CustomTestArgumentEncodable, CustomTestStringConvertible {
+struct DiscoveryCase: CustomTestArgumentEncodable, CustomTestStringConvertible {
   let path: [String]
   let indices: [Int]
   let root: ExampleNode

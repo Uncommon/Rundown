@@ -71,7 +71,7 @@ package struct ExampleNode: Sendable {
   /// its phase, such as "before each peer: name".
   let name: String
   package let declarationLocation: DeclarationLocation?
-  package let traits: [any Trait]
+  package private(set) var traits: [any Trait]
   let isolation: Isolation
   let execution: Execution
 
@@ -217,8 +217,11 @@ extension ExampleNode {
     return node
   }
 
-  package var withoutGroupHooks: Self {
+  /// The enclosing discovery function owns the root gate and group hooks.
+  /// Cases retain peer/each hooks and all descendant conditions.
+  package var withoutDiscoveryRootLifecycle: Self {
     var node = self
+    node.traits = traits.filter { !($0 is any AsyncConditionTrait) }
     node.hooks[.beforeAll] = nil
     node.hooks[.afterAll] = nil
     return node
