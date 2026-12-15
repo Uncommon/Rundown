@@ -29,7 +29,7 @@ private struct CallTracker: Sendable {
 extension ExampleNode {
   /// Scope traits attached directly to this node, in declaration order,
   /// including duplicates.
-  var scopeTraits: [any Trait] { traits.filter(isScopeTrait) }
+  var scopeTraits: [any ScopeTrait] { traits.compactMap { $0 as? any ScopeTrait } }
 
   /// Runs `body` inside this element's scopes. Returns completion or a scope's
   /// recorded failure/skip outcome; errors the reporter propagates are thrown.
@@ -56,7 +56,7 @@ extension ExampleNode {
   }
 
   @DeAsyncRD
-  private func runTraitScopes(_ scopes: ArraySlice<any Trait>, _ context: TraitContext,
+  private func runTraitScopes(_ scopes: ArraySlice<any ScopeTrait>, _ context: TraitContext,
                               _ reporter: any Reporter,
                               _ body: @Sendable () async throws -> Void) async throws -> Outcome {
     guard let scope = scopes.first
@@ -105,7 +105,7 @@ extension ExampleNode {
     return outcome.wrappedValue
   }
 
-  private func callScope(_ scope: any Trait, _ context: TraitContext,
+  private func callScope(_ scope: any ScopeTrait, _ context: TraitContext,
                          _ body: @Sendable () async throws -> Void) async throws {
     if isolation == .mainActor, let scope = scope as? any AsyncMainScopeTrait {
       try await scope.provideScope(for: context, performingOnMainActor: { try await body() })
@@ -116,7 +116,7 @@ extension ExampleNode {
     else { throw IncompatibleScopeError(path: context.path, reason: "An asynchronous scope is required.") }
   }
 
-  private func callScope(_ scope: any Trait, _ context: TraitContext,
+  private func callScope(_ scope: any ScopeTrait, _ context: TraitContext,
                          _ body: @Sendable () throws -> Void) throws {
     if isolation == .mainActor, let scope = scope as? any SyncMainScopeTrait {
       try MainActor.assumeIsolated {
@@ -181,9 +181,3 @@ extension ExampleNode {
   }
 }
 
-func isScopeTrait(_ trait: any Trait) -> Bool {
-  trait is any SyncScopeTrait ||
-  trait is any AsyncScopeTrait ||
-  trait is any SyncMainScopeTrait ||
-  trait is any AsyncMainScopeTrait
-}

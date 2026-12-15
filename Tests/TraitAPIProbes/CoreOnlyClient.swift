@@ -45,7 +45,9 @@ struct CoreOnlyScope: SyncScopeTrait, AsyncScopeTrait, SyncMainScopeTrait, Async
 }
 
 func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
-  describe("core sync", CoreOnlyScope(), .enabled(if: true)) {
+  let scope: any ScopeTrait = CoreOnlyScope()
+
+  return describe("core sync", scope, .enabled(if: true)) {
     beforeEach("service", CoreOnlyCondition()) {}
     it("accepts native condition shorthand", .enabled(if: true)) {}
     afterEach("cleanup", .disabled(if: false)) {}

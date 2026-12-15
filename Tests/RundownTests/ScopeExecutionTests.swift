@@ -9,6 +9,8 @@ private struct AsyncOnlyScope: AsyncScopeTrait {
   func provideScope(for context: TraitContext, performing body: AsyncCall.Callback) async throws { try await body() }
 }
 
+private struct MarkerOnlyScope: ScopeTrait {}
+
 private struct FailingScope: SyncScopeTrait {
   func provideScope(for context: TraitContext, performing body: SyncCall.Callback) throws { throw TestError(id: 1) }
 }
@@ -26,6 +28,40 @@ private struct ErrorObservingScope: SyncScopeTrait {
 }
 
 final class ScopeExecutionTests: XCTestCase {
+  func testErasedParentScopeRetainsItsExecutionCapabilities() async throws {
+    let log = Box([String]())
+    let scope: any ScopeTrait = RecordingScope("erased", log: log)
+    let group: ExampleGroup<SyncCall> = describe("root", scope) {
+      it("runs within the erased scope") { log.note("body") }
+    }
+
+    try group.run()
+    let async = try ExampleGroup<AsyncCall>(fromSync: group)
+
+    try await async.run()
+    XCTAssertEqual(log.wrappedValue, ["erased>", "body", "<erased", "erased>", "body", "<erased"])
+  }
+
+  func testMarkerOnlyScopeIsRejectedBeforeSetup() async throws {
+    let log = Box([String]())
+    let group: ExampleGroup<SyncCall> = describe("root", MarkerOnlyScope()) {
+      beforeAll { log.note("setup") }
+      it("requires an executable scope capability") { log.note("body") }
+    }
+
+    XCTAssertThrowsError(try group.run()) {
+      XCTAssertEqual(($0 as? IncompatibleScopeError)?.path, ["root"])
+    }
+    let async = try ExampleGroup<AsyncCall>(fromSync: group)
+
+    do {
+      try await async.run()
+      XCTFail("Expected incompatible scope")
+    }
+    catch { XCTAssertEqual((error as? IncompatibleScopeError)?.path, ["root"]) }
+    XCTAssertTrue(log.wrappedValue.isEmpty)
+  }
+
   func testScopesWrapPeerHooksFixturesAndCleanupInDeclarationOrder() throws {
     let log = Box([String]())
     let contexts = Box([TraitContext]())

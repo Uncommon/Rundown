@@ -1,4 +1,4 @@
-/// Wraps an element's complete synchronous lifecycle.
+/// A trait that wraps an element's complete lifecycle.
 ///
 /// Conditions are checked before scope entry. Scopes enter in the order their
 /// traits are listed on the element and exit in reverse order. Listing the
@@ -6,40 +6,59 @@
 /// A group scope enters once around its lifecycle and descendants. A hook
 /// scope enters for each invocation, including the inner callback of an
 /// around hook.
-public protocol SyncScopeTrait: Trait {
-  /// Runs the element's lifecycle inside this trait's scope.
-  ///
-  /// Rundown uses this method for synchronous execution of nonisolated elements.
-  /// Implement other scope protocols to support additional execution flavors.
-  ///
-  /// Rundown reports a `ScopeBodyCallError` for a missing or repeated call.
-  /// A repeated call throws before running the lifecycle again, even if the
-  /// scope subsequently catches that error.
+///
+/// A scope invokes its body exactly once, or throws without invoking it if
+/// entry fails. Rundown reports a `ScopeBodyCallError` for a missing or repeated
+/// call. A repeated call throws before running the lifecycle again, even if
+/// the scope subsequently catches that error.
+///
+/// Implement one or more of the execution-specific scope protocols to support
+/// the run's sync/async mode and the element's actor isolation. Rundown rejects
+/// scopes without a matching conformance before setup.
+public protocol ScopeTrait: Trait {}
+
+/// Wraps a nonisolated element's complete synchronous lifecycle.
+public protocol SyncScopeTrait: ScopeTrait {
+  /// Runs the element's lifecycle inside this trait's synchronous scope.
   ///
   /// - Parameters:
   ///   - context: The element being wrapped and its execution path.
-  ///   - body: The element's lifecycle. Invoke exactly once, or throw without
-  ///     invoking it if scope entry fails.
+  ///   - body: The element's complete lifecycle.
   /// - Throws: Errors from scope entry or exit, or errors propagated from `body`.
   func provideScope(for context: TraitContext, performing body: SyncCall.Callback) throws
 }
 
-/// Wraps an element's complete asynchronous lifecycle.
-/// Uses the same boundaries, ordering, and callback contract as `SyncScopeTrait`.
-public protocol AsyncScopeTrait: Trait {
+/// Wraps a nonisolated element's complete asynchronous lifecycle.
+public protocol AsyncScopeTrait: ScopeTrait {
+  /// Runs the element's lifecycle inside this trait's asynchronous scope.
+  ///
+  /// - Parameters:
+  ///   - context: The element being wrapped and its execution path.
+  ///   - body: The element's complete lifecycle.
+  /// - Throws: Errors from scope entry or exit, or errors propagated from `body`.
   func provideScope(for context: TraitContext, performing body: AsyncCall.Callback) async throws
 }
 
 /// Wraps a main-actor element's complete synchronous lifecycle.
-/// Uses the same boundaries, ordering, and callback contract as `SyncScopeTrait`.
-public protocol SyncMainScopeTrait: Trait {
+public protocol SyncMainScopeTrait: ScopeTrait {
+  /// Runs the element's lifecycle inside this trait's synchronous main-actor scope.
+  ///
+  /// - Parameters:
+  ///   - context: The element being wrapped and its execution path.
+  ///   - body: The element's complete lifecycle.
+  /// - Throws: Errors from scope entry or exit, or errors propagated from `body`.
   @MainActor
   func provideScope(for context: TraitContext, performingOnMainActor body: SyncMainCall.Callback) throws
 }
 
 /// Wraps a main-actor element's complete asynchronous lifecycle.
-/// Uses the same boundaries, ordering, and callback contract as `SyncScopeTrait`.
-public protocol AsyncMainScopeTrait: Trait {
+public protocol AsyncMainScopeTrait: ScopeTrait {
+  /// Runs the element's lifecycle inside this trait's asynchronous main-actor scope.
+  ///
+  /// - Parameters:
+  ///   - context: The element being wrapped and its execution path.
+  ///   - body: The element's complete lifecycle.
+  /// - Throws: Errors from scope entry or exit, or errors propagated from `body`.
   @MainActor
   func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainCall.Callback) async throws
 }

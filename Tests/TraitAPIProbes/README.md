@@ -74,6 +74,8 @@ The standalone client retains direct evaluation of both enabled and unconditiona
 
 `RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Broader scope failure, concurrency, cancellation, and discovery coverage remains T4 work.
 
+It also checks execution through `any ScopeTrait` and rejection of a parent-only conformer before setup. The core-only external client passes an erased parent value through the public DSL.
+
 `RundownTests/ScopeBoundaryTests.swift` verifies group scopes enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
 
 `ScopeBodyCallTests.swift` checks callback omission/repetition across all four execution flavors, caught violations, concurrent calls, and retry after an inner failure. `ScopeLifecycleTests.swift` checks hook/fixture/body failure cleanup under both reporter policies and traversal modes, plus suspended async-fixture cleanup inside scopes.
@@ -106,6 +108,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Shared scope-protocol refinement (December 15): 257 core XCTest cases, one mixed-framework XCTest case, and 77 Swift Testing tests passed with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 
 Body-call guard refinement (December 15): all 21 focused scope tests passed after switching the guard to `OSAllocatedUnfairLock` and naming it `CallTracker`, with diagnostic `ScopeBodyCallError`. The guard and error declarations typechecked with warnings as errors at every deployment minimum (macOS 15, iOS 17, tvOS 17, watchOS 10, Mac Catalyst 17) using Swift 6.4.2 and the installed SDKs. These isolated checks do not establish platform linking or runtime behavior.
 

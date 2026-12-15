@@ -226,7 +226,7 @@ extension ExampleNode {
   /// and peer hooks and all descendant conditions and scopes.
   package var withoutDiscoveryRootLifecycle: Self {
     var node = self
-    node.traits = traits.filter { !($0 is any AsyncConditionTrait) && !isScopeTrait($0) }
+    node.traits = traits.filter { !($0 is any AsyncConditionTrait) && !($0 is any ScopeTrait) }
     node.hooks[.beforeAll] = nil
     node.hooks[.afterAll] = nil
     return node
