@@ -74,6 +74,8 @@ The standalone client retains direct evaluation of both enabled and unconditiona
 
 `RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Broader scope failure, concurrency, cancellation, and discovery coverage remains T4 work.
 
+`RundownTests/ScopeBoundaryTests.swift` verifies group scopes enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
+
 ## Compile-time compatibility
 
 Concrete Testing conditions reuse the public `evaluate()` witness without a wrapper, while remaining async-only. Custom conditions can conform to both frameworks, and `traitMetadata` avoids a conflicting second `comments` requirement. Neither the capability protocols nor the runner cache evaluation results.
@@ -102,6 +104,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Boundary checkpoint (December 15): all fourteen focused scope tests passed on Swift 6.4.2 / SwiftSyntax 604.0.0, including four new boundary tests. Runtime behavior already matched the selected policy; production changes were limited to its API comment. The full suite, probes, and CI/platform matrix were not rerun for this task.
 
 Initial T4 checkpoint (December 14): native scopes passed 244 core XCTest cases, one mixed-framework XCTest case, and 77 Swift Testing tests with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probe mode, downstream/platform builds, and CI matrix were not rerun for this task. Local toolchain: Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0.
 

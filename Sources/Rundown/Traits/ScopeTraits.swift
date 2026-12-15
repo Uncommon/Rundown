@@ -1,15 +1,22 @@
 /// Wraps an element's complete synchronous lifecycle.
 ///
-/// Conditions are checked before entry. Locally attached scopes enter in
-/// declaration order and exit in reverse order. A group scope surrounds its
-/// descendants; a hook scope surrounds that hook invocation, including the
-/// inner continuation of an around hook.
-///
-/// Invoke `body` exactly once, or throw without invoking it if entry fails.
-/// The required capability matches the run's sync/async mode and the element's
-/// actor isolation. Conform to multiple scope protocols to support multiple
-/// execution flavors; there is no implicit conversion between them.
+/// Conditions are checked before scope entry. Scopes enter in the order their
+/// traits are listed on the element and exit in reverse order. Listing the
+/// same trait value twice creates two nested scopes.
+/// A group scope enters once around its lifecycle and descendants. A hook
+/// scope enters for each invocation, including the inner continuation of an
+/// around hook.
 public protocol SyncScopeTrait: Trait {
+  /// Runs the element's lifecycle inside this trait's scope.
+  ///
+  /// Rundown uses this method for synchronous execution of nonisolated elements.
+  /// Implement other scope protocols to support additional execution flavors.
+  ///
+  /// - Parameters:
+  ///   - context: The element being wrapped and its execution path.
+  ///   - body: The element's lifecycle. Invoke exactly once, or throw without
+  ///     invoking it if scope entry fails.
+  /// - Throws: Errors from scope entry or exit, or errors propagated from `body`.
   func provideScope(for context: TraitContext, performing body: SyncCall.Callback) throws
 }
 
