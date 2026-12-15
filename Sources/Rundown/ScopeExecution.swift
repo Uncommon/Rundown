@@ -1,3 +1,31 @@
+import os
+
+/// Allows one callback invocation and remembers repeated attempts, including
+/// attempts whose errors the caller catches. The lock protects concurrent calls
+/// to the same callback; no user code runs while it is held.
+private struct CallTracker: Sendable {
+  private let lock = OSAllocatedUnfairLock(initialState: (called: false, repeated: false))
+
+  /// Returns true for the first call, and false for every later attempt.
+  func begin() -> Bool {
+    lock.withLock { state in
+      guard !state.called
+      else {
+        state.repeated = true
+        return false
+      }
+      state.called = true
+      return true
+    }
+  }
+
+  /// The contract violation so far, or nil if the callback was called once.
+  /// A missing call is valid when scope entry throws.
+  var violation: ScopeBodyCallError.Reason? {
+    lock.withLock { $0.repeated ? .calledMoreThanOnce : ($0.called ? nil : .notCalled) }
+  }
+}
+
 extension ExampleNode {
   /// Scope traits attached directly to this node, in declaration order,
   /// including duplicates.
@@ -37,25 +65,39 @@ extension ExampleNode {
       return .completed
     }
 
+    let tracker = CallTracker()
     let innerThrew = Box(false)
     let outcome = Box(Outcome.completed)
 
     do {
       try await callScope(scope, context) {
+        guard tracker.begin()
+        else { throw ScopeBodyCallError(path: context.path, reason: .calledMoreThanOnce) }
         do { outcome.wrappedValue = try await runTraitScopes(scopes.dropFirst(), context, reporter, body) }
         catch {
           innerThrew.set()
           throw error
         }
       }
+      if let reason = tracker.violation {
+        throw ScopeBodyCallError(path: context.path, reason: reason)
+      }
     }
     catch {
-      guard !innerThrew.wrappedValue
-      else { throw error }
+      let scopeError: any Error
+
+      if tracker.violation == .calledMoreThanOnce {
+        scopeError = ScopeBodyCallError(path: context.path, reason: .calledMoreThanOnce)
+      }
+      else {
+        guard !innerThrew.wrappedValue
+        else { throw error }
+        scopeError = error
+      }
 
       // Around-hook reporters append the hook name to the enclosing path.
       let reportingPath = isAroundHook ? Array(ExampleRunner.elementStack.dropLast()) : ExampleRunner.elementStack
-      let failure = ExampleRunner.$elementStack.withValue(reportingPath) { outcomeOf(error, reporter) }
+      let failure = ExampleRunner.$elementStack.withValue(reportingPath) { outcomeOf(scopeError, reporter) }
 
       if case .failed(let error?) = failure { throw error }
       return failure
@@ -140,6 +182,8 @@ extension ExampleNode {
 }
 
 func isScopeTrait(_ trait: any Trait) -> Bool {
-  trait is any SyncScopeTrait || trait is any AsyncScopeTrait
-    || trait is any SyncMainScopeTrait || trait is any AsyncMainScopeTrait
+  trait is any SyncScopeTrait ||
+  trait is any AsyncScopeTrait ||
+  trait is any SyncMainScopeTrait ||
+  trait is any AsyncMainScopeTrait
 }

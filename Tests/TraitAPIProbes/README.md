@@ -76,6 +76,8 @@ The standalone client retains direct evaluation of both enabled and unconditiona
 
 `RundownTests/ScopeBoundaryTests.swift` verifies group scopes enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
 
+`ScopeBodyCallTests.swift` checks callback omission/repetition across all four execution flavors, caught violations, concurrent calls, and retry after an inner failure. `ScopeLifecycleTests.swift` checks hook/fixture/body failure cleanup under both reporter policies and traversal modes, plus suspended async-fixture cleanup inside scopes.
+
 ## Compile-time compatibility
 
 Concrete Testing conditions reuse the public `evaluate()` witness without a wrapper, while remaining async-only. Custom conditions can conform to both frameworks, and `traitMetadata` avoids a conflicting second `comments` requirement. Neither the capability protocols nor the runner cache evaluation results.
@@ -104,6 +106,10 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Body-call guard refinement (December 15): all 21 focused scope tests passed after switching the guard to `OSAllocatedUnfairLock` and naming it `CallTracker`, with diagnostic `ScopeBodyCallError`. The guard and error declarations typechecked with warnings as errors at every deployment minimum (macOS 15, iOS 17, tvOS 17, watchOS 10, Mac Catalyst 17) using Swift 6.4.2 and the installed SDKs. These isolated checks do not establish platform linking or runtime behavior.
+
+Lifecycle/callback checkpoint (December 15): 255 core XCTest cases, one mixed-framework XCTest case, and 77 Swift Testing tests passed with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probe mode, downstream/platform builds, and CI matrix were not rerun for this task. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 
 Boundary checkpoint (December 15): all fourteen focused scope tests passed on Swift 6.4.2 / SwiftSyntax 604.0.0, including four new boundary tests. Runtime behavior already matched the selected policy; production changes were limited to its API comment. The full suite, probes, and CI/platform matrix were not rerun for this task.
 
