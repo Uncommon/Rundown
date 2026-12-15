@@ -10,8 +10,42 @@ struct CoreOnlyCondition: SyncConditionTrait, MetadataTrait {
   func evaluateSynchronously() -> Bool { true }
 }
 
+struct CoreOnlyScope: SyncScopeTrait, AsyncScopeTrait, SyncMainScopeTrait, AsyncMainScopeTrait {
+  private func inspect(_ context: TraitContext) {
+    let _: [String] = context.path
+    let _: String = context.name
+    let _: DeclarationLocation? = context.declarationLocation
+
+    switch context.kind {
+      case .group, .example, .hook: break
+    }
+  }
+
+  func provideScope(for context: TraitContext, performing body: SyncCall.Callback) throws {
+    inspect(context)
+    try body()
+  }
+
+  func provideScope(for context: TraitContext, performing body: AsyncCall.Callback) async throws {
+    inspect(context)
+    try await body()
+  }
+
+  @MainActor
+  func provideScope(for context: TraitContext, performingOnMainActor body: SyncMainCall.Callback) throws {
+    inspect(context)
+    try body()
+  }
+
+  @MainActor
+  func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainCall.Callback) async throws {
+    inspect(context)
+    try await body()
+  }
+}
+
 func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
-  describe("core sync", .enabled(if: true)) {
+  describe("core sync", CoreOnlyScope(), .enabled(if: true)) {
     beforeEach("service", CoreOnlyCondition()) {}
     it("accepts native condition shorthand", .enabled(if: true)) {}
     afterEach("cleanup", .disabled(if: false)) {}
@@ -19,7 +53,7 @@ func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
 }
 
 func coreOnlyAsynchronousGroup() -> ExampleGroup<AsyncCall> {
-  describe("core async", .enabled { true }) {
+  describe("core async", CoreOnlyScope(), .enabled { true }) {
     beforeEach("service", CoreOnlyCondition()) { await Task.yield() }
     it("accepts asynchronous native conditions", .enabled { true }) { await Task.yield() }
     afterEach("cleanup", .disabled { false }) { await Task.yield() }

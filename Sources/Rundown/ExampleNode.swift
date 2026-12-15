@@ -221,12 +221,12 @@ extension ExampleNode {
   }
 
   /// A copy of the root for executing a single generated `@Spec` case.
-  /// Removes root conditions and `beforeAll`/`afterAll`, which the enclosing
-  /// test function runs around all cases. Retains per-example and peer hooks
-  /// and all descendant conditions.
+  /// Removes root conditions, trait scopes, and `beforeAll`/`afterAll`, which
+  /// the enclosing test function runs around all cases. Retains per-example
+  /// and peer hooks and all descendant conditions and scopes.
   package var withoutDiscoveryRootLifecycle: Self {
     var node = self
-    node.traits = traits.filter { !($0 is any AsyncConditionTrait) }
+    node.traits = traits.filter { !($0 is any AsyncConditionTrait) && !isScopeTrait($0) }
     node.hooks[.beforeAll] = nil
     node.hooks[.afterAll] = nil
     return node

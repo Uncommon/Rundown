@@ -42,13 +42,13 @@ Before emitting the integration module, optional mode also typechecks `CoreOnlyC
 | --- | --- |
 | Production API files / `TraitProbeCore` | Actual marker, condition protocols/factories, metadata, and source-location declarations |
 | `Core.swift` / `TraitProbeCore` | Fixture-only callback aliases and sync/async body overload sketches |
-| `ScopeSignatures.swift` / `TraitProbeCore` | Small callback compatibility sketches for later T4 scope work; no target/context or selection policy |
+| `ScopeSignatures.swift` / `TraitProbeCore` | Original callback compatibility sketches; no target/context or selection policy |
 | `Integration.swift` / `TraitProbeIntegration` | Standalone concrete-conformance feasibility check against `TraitProbeCore`, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
-| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and two expected failures |
+| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and five expected failures, including three against production scope callbacks |
 | `PublicAPIClient.swift` | Optional external client mixing native shorthand, qualified imported/custom factories, dual conformance, and unchanged host `@Test` usage through the actual production DSL |
-| `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native sync/async groups, custom condition/metadata, default async dispatch, and plain run entry points; dependency scan rejects Testing/integration modules |
+| `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native groups, custom condition/metadata, all four scope capabilities and read-only context, and plain run entry points; dependency scan rejects Testing/integration modules |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
 
@@ -70,7 +70,9 @@ The former `Lifecycle.swift` reference runner was removed after its behavior gai
 | Root/case ownership, filtering, repeated runs and function-scope cancellation in experimental discovery | `RundownSwiftTestingTests/DiscoveryConditionTests.swift` (Swift 6.4+) |
 | Imported root/group/example gates, synchronous preflight, converted declarations, hook failures and repeated/concurrent runs with independent fixtures | `RundownSwiftTestingTests/ImportedConditionTests.swift` |
 
-The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production `RundownSwiftTestingTests/ConditionTraitTests.swift` verifies the concrete async witness, absence of synchronous support, comment/location conversion, both results of synchronous/asynchronous factories, unconditional disabling, original thrown errors, custom factories, and user-owned dual conformers. `ImportedConditionTests.swift` executes imported conditions through plain and hosted runners using their production traversal. Scope entry/exit and scope ordering remain T4 work, with small callback-signature probes retained separately.
+The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production `RundownSwiftTestingTests/ConditionTraitTests.swift` verifies the concrete async witness, absence of synchronous support, comment/location conversion, both results of synchronous/asynchronous factories, unconditional disabling, original thrown errors, custom factories, and user-owned dual conformers. `ImportedConditionTests.swift` executes imported conditions through plain and hosted runners using their production traversal.
+
+`RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Broader scope failure, concurrency, cancellation, and discovery coverage remains T4 work.
 
 ## Compile-time compatibility
 
@@ -80,7 +82,7 @@ Fixture body overloads demonstrate that a synchronous body can syntactically acc
 
 The optional DSL checks use production native factories and the production `Testing.ConditionTrait` conformance directly. The temporary bridge supplies only a marker conformance for the shared fixture value. It checks global and `MainActorDSL` builders and standard `Rundown.Suite`/`Rundown.MainActorSuite` entry points. These clients are typechecked, not executed; native production gate behavior is checked separately in `ConditionResultTests`. The task-local wrapper is called explicitly from `aroundEach`, without attaching a hypothetical scope trait.
 
-The callback sketches retain one conformer implementing all four sync/async and nonisolated/main-actor signatures. Distinct `performingOnMainActor:` labels avoid the overload collision found in the original T1 probe. Positive calls retain actor-confined non-Sendable captures, and negative clients reject async callbacks in sync scopes, erased main-actor isolation, and off-actor calls. These sketches do not export production scope protocols or prescribe a future scope context.
+The callback sketches retain one conformer implementing all four sync/async and nonisolated/main-actor signatures. Distinct `performingOnMainActor:` labels avoid the overload collision found in the original T1 probe. Positive calls retain actor-confined non-Sendable captures, and negative clients reject async callbacks in sync scopes, erased main-actor isolation, and off-actor calls. Optional checks now also compile all four production scope witnesses with `TraitContext` from an external client and reject those three invalid callback compositions against the actual APIs.
 
 ## Swift Testing availability audit
 
@@ -101,7 +103,9 @@ The source-path branch assumes the Testing module bundled with the supported too
 
 ## Validation evidence and limits
 
-Latest local checkpoint: December 9, revision `162c55d`, after the condition-cancellation review fixes. Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0, and the installed 27.2 SDKs:
+Initial T4 checkpoint (December 14): native scopes passed 244 core XCTest cases, one mixed-framework XCTest case, and 77 Swift Testing tests with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probe mode, downstream/platform builds, and CI matrix were not rerun for this task. Local toolchain: Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0.
+
+Completed condition-milestone checkpoint: December 9, revision `162c55d`, after the condition-cancellation review fixes. Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0, and the installed 27.2 SDKs:
 
 | Check | Result |
 | --- | --- |
