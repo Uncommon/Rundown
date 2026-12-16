@@ -93,17 +93,62 @@ Disabling a hook omits only that hook. Setup and cleanup conditions are independ
 
 For custom conditions, implement `SyncConditionTrait.evaluateSynchronously()` or `AsyncConditionTrait.evaluate()`. Optional `MetadataTrait.traitMetadata` supplies reasons and source locations. [Swift Testing conditions](SwiftTesting.md#reusing-swift-testing-traits) can also be reused directly.
 
-Results should remain stable throughout a run, but Rundown may evaluate conditions multiple times or concurrently. Put setup and mutation in hooks or fixtures.
+Results should remain stable throughout a run, but Rundown may evaluate conditions multiple times or concurrently. Conditions should not perform setup or depend on hooks, fixtures, or scope bindings.
+
+#### Scopes
+
+Scope traits wrap an element's complete lifecycle, including its hooks, fixtures, and cleanup. Conditions are checked first. When attached to a group, a scope trait wraps the group and its descendants once. When attached to a hook, it wraps each invocation of that hook.
+
+```swift
+enum RequestContext {
+  @TaskLocal static var tenantID: String?
+}
+
+struct Tenant: AsyncScopeTrait {
+  let id: String
+
+  func provideScope(for context: TraitContext, performing body: AsyncCall.Callback) async throws {
+    try await withTenant(performing: body)
+  }
+
+  func withTenant(performing body: @Sendable () async throws -> Void) async throws {
+    try await RequestContext.$tenantID.withValue(id) { try await body() }
+  }
+}
+
+try await spec("Requests") {
+  context("for Acme", Tenant(id: "acme")) {
+    it("uses the tenant context") {
+      #expect(RequestContext.tenantID == "acme")
+    }
+  }
+}
+```
+
+Choose the protocol matching the run and the element's isolation. A type can support several forms; all inherit from `ScopeTrait`.
+
+| Execution | Protocol |
+| --- | --- |
+| Synchronous | `SyncScopeTrait` |
+| Asynchronous | `AsyncScopeTrait` |
+| Synchronous, `@MainActor` | `SyncMainScopeTrait` |
+| Asynchronous, `@MainActor` | `AsyncMainScopeTrait` |
+
+The main-actor forms use the `performingOnMainActor:` label. `TraitContext` supplies the element's kind, name, execution path, and optional declaration location.
+
+Call the body exactly once, or throw if scope entry fails. Rundown reports missing or repeated calls as `ScopeBodyCallError` and prevents a repeated call from rerunning the lifecycle. Multiple scopes enter in declaration order and exit in reverse order.
 
 #### Concurrent execution
 
 Groups run children in order by default. The `.concurrent` trait allows independent children to overlap. Use separate fixtures for concurrent examples. The Swift Testing synchronous adapter and XCTest activity runner execute children serially; async main-actor groups require serial execution.
 
+Incompatible scopes are rejected before setup. Plain synchronous concurrent groups also reject scopes whose bindings would cross a GCD boundary; use async execution for that combination.
+
 ## Failures and paths
 
-If an exception is thrown during setup (eg in `beforeAll` or `beforeEach`), it prevents the affected group or example from running. Cleanup still runs, including remaining cleanup hooks if one fails, and independent siblings continue. Framework-specific skip behavior is described in the integration guides.
+If an exception is thrown during setup (eg in `beforeAll` or `beforeEach`), it prevents the affected group or example from running. Cleanup for entered lifecycles still runs, including remaining cleanup hooks if one fails, and independent siblings continue. Framework-specific skip behavior is described in the integration guides.
 
-Use `ExampleRunner.current?.description` inside a hook or example to get its full description path. Condition trait errors use the condition's source location when available.
+Use `ExampleRunner.current?.description` inside a hook or example to get its full description path. Condition trait errors use the condition's source location when available; scope errors use the wrapped element's declaration location when available.
 
 When a helper function builds a group, errors point to declarations inside that helper. If you wrap an element function, forward location arguments so errors point to the wrapper's caller:
 

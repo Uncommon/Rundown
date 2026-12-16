@@ -52,6 +52,19 @@ try await spec("Checkout") {
 
 Note that Swift Testing's conditions are always `async`, so you must use the `async` version of `spec()`.
 
+Custom scope traits can conform to both frameworks and delegate to a shared helper. For the [`Tenant` trait](Elements.md#scopes), add:
+
+```swift
+extension Tenant: Testing.TestTrait, Testing.TestScoping {
+  func provideScope(for test: Testing.Test, testCase: Testing.Test.Case?,
+                    performing body: @Sendable () async throws -> Void) async throws {
+    try await withTenant(performing: body)
+  }
+}
+```
+
+The same value can then be used on a Rundown element or a host `@Test`. Host-only behavior such as `prepare(for:)` or an existing `TestScoping` witness does not automatically run for inner Rundown elements.
+
 ## Experimental discovery with `@Spec`
 
 `@Spec` registers one Swift Testing case per selected top-level group or standalone example. It requires an Apple platform and Swift 6.4+.
@@ -73,5 +86,7 @@ struct CheckoutSpec {
 ```
 
 Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so disabled elements can still appear as cases.
+
+Scope traits attached to the root group wrap shared root setup, all retained cases, and root cleanup once. Traits attached to elements inside the spec wrap those elements' selected lifecycles.
 
 These `@Spec` tests run with the whole target, but currently do not appear in Xcode's test navigator.

@@ -83,6 +83,23 @@ jobs:
       - name: Run package tests
         run: swift test
 
+      - name: Run production trait API probes
+        run: |
+          rundown_bin_path="$(swift build --show-bin-path)"
+          rundown_macro_plugin=""
+          for candidate in "$rundown_bin_path/RundownMacros-tool" "$rundown_bin_path/RundownMacros"; do
+            if [ -f "$candidate" ]; then
+              rundown_macro_plugin="$candidate"
+              break
+            fi
+          done
+          if [ -z "$rundown_macro_plugin" ]; then
+            printf '%s\n' "Rundown macro executable not found in $rundown_bin_path" >&2
+            exit 1
+          fi
+          python3 Tests/TraitAPIProbes/run.py --require-swift '${{ matrix.swift }}' \
+            --rundown-macro-plugin "$rundown_macro_plugin"
+
       - name: Test downstream adapters
         run: swift test --package-path Tests/PlatformSmokeFixture
 

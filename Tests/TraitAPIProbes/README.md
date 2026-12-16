@@ -19,7 +19,7 @@ DEVELOPER_DIR=/Applications/Xcode_26.0.1.app/Contents/Developer \
   python3 Tests/TraitAPIProbes/run.py --require-swift 6.2
 ```
 
-Swift 6 language mode on a newer compiler is not Swift 6.2 baseline validation. The existing CI matrix runs standalone checks with its selected toolchains before resolving SwiftSyntax. The script uses the selected Xcode's installed Testing module, Swift 6 language mode, warnings as errors, and the package's macOS 15 deployment minimum.
+Swift 6 language mode on a newer compiler is not Swift 6.2 baseline validation. The CI matrix runs standalone checks before resolving SwiftSyntax, then production API checks after building the package with each selected compiler/SwiftSyntax pair. The script uses the selected Xcode's installed Testing module, Swift 6 language mode, warnings as errors, and the package's macOS 15 deployment minimum.
 
 The runner resolves the compiler and SDK with `xcrun --sdk macosx`, respecting `DEVELOPER_DIR`, prints both, and passes `-sdk` to every compilation. It creates temporary build/module-cache directories and does not download dependencies, resolve packages, or modify Git state.
 
@@ -32,7 +32,7 @@ python3 Tests/TraitAPIProbes/run.py --require-swift 6.4 \
 
 Alternatively, `--rundown-modules <path>` accepts an existing matching `Modules` directory containing `Rundown.swiftmodule`. Incompatible cached modules fail explicitly. Artifact locations vary with SwiftPM/toolchain versions.
 
-The optional mode emits the full current Rundown sources when a macro executable is supplied, the four standard Swift Testing adapter files plus the production `ConditionTrait.swift` conformance, and a temporary bridge for the shared fixture value into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is not included. CI runs the standalone mode by default.
+The optional mode emits the full current Rundown sources when a macro executable is supplied, the four standard Swift Testing adapter files plus the production `ConditionTrait.swift` conformance, and a temporary bridge for the shared fixture value into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is checked separately by package tests and the downstream discovery fixture.
 
 Before emitting the integration module, optional mode also typechecks `CoreOnlyClient.swift` and scans its compiler-reported module dependencies. The graph must include `Rundown` and exclude both `Testing` and `RundownSwiftTesting`, even though the Testing framework is available on the search path. This check runs with either freshly emitted core sources or an existing core module.
 
@@ -76,7 +76,7 @@ The standalone client retains direct evaluation of both enabled and unconditiona
 
 It also checks execution through `any ScopeTrait` and rejection of a parent-only conformer before setup. The core-only external client passes an erased parent value through the public DSL.
 
-`RundownTests/ScopeBoundaryTests.swift` verifies group scopes enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
+`RundownTests/ScopeBoundaryTests.swift` verifies scope traits attached to groups enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
 
 `ScopeBodyCallTests.swift` checks callback omission/repetition across all four execution flavors, caught violations, concurrent calls, and retry after an inner failure. `ScopeLifecycleTests.swift` checks hook/fixture/body failure cleanup under both reporter policies and traversal modes, plus suspended async-fixture cleanup inside scopes.
 
@@ -112,6 +112,19 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Final local T4 checkpoint (December 15): Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0, and the installed 27.2 SDKs:
+
+| Check | Result |
+| --- | --- |
+| Package tests | 264 XCTest cases and 95 Swift Testing tests passed, with 25 expected known issues |
+| Invalid-sequence fixture | All 42 annotated diagnostic locations/messages matched in a separate build; its subprocess wrapper was excluded from the package run |
+| Production API probes | Fresh-source and cached-module modes passed all eleven expected failures, public clients, and core-only dependency checks; the new CI production-probe step also passed locally |
+| Downstream macOS consumers | Two XCTest cases, three Swift Testing tests, and one discovery function with two cases passed, including scope bindings through fixture creation, bodies, and cleanup |
+| Platform consumers | iOS Simulator, tvOS Simulator, watchOS Simulator, and Mac Catalyst passed `build-for-testing`; no platform tests were executed |
+| Documentation/static checks | All ten guide snippets typechecked with warnings as errors; local links/fences, workflow YAML/shell syntax, and diff whitespace passed |
+
+The CI matrix now runs production API probes for each compiler/SwiftSyntax pair, and the platform fixture exercises all four scope protocols. Fresh Swift 6.2/6.3, alternate SwiftSyntax, and Xcode 26 platform results remain pending CI. Only Swift 6.4.2 is installed locally; IDE discovery was not reverified.
 
 Discovery/shared-scope checkpoint (December 15): 263 core XCTest cases, one mixed-framework XCTest case, and 95 Swift Testing tests passed with 25 expected known issues, including two intentional root-scope failures. Fresh-source optional probes passed all eleven expected compiler failures, the shared public-client scope, and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 

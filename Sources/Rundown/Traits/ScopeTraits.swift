@@ -3,9 +3,9 @@
 /// Conditions are checked before scope entry. Scopes enter in the order their
 /// traits are listed on the element and exit in reverse order. Listing the
 /// same trait value twice creates two nested scopes.
-/// A group scope enters once around its lifecycle and descendants. A hook
-/// scope enters for each invocation, including the inner callback of an
-/// around hook.
+/// When attached to a group, a scope trait wraps its lifecycle and descendants
+/// once. When attached to a hook, it wraps each invocation of that hook,
+/// including the inner callback of an around hook.
 ///
 /// A scope invokes its body exactly once, or throws without invoking it if
 /// entry fails. Rundown reports a `ScopeBodyCallError` for a missing or repeated
