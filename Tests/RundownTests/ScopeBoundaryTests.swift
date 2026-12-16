@@ -104,11 +104,12 @@ extension MultiRunTests {
       let tail = first.map { $0 == "first" ? "tail" : $0 }
       let peerEntry = ["peer>", "around peer>", "local>", "before peer", "<local"]
       let peerExit = ["local>", "after peer", "<local", "<around peer", "<peer"]
+      let expected = [["root>", "local>", "before all", "<local"],
+                      peerEntry, first, second, peerExit,
+                      peerEntry, tail, peerExit,
+                      ["local>", "after all", "<local", "<root"]].flatMap { $0 }
 
-      XCTAssertEqual(log.wrappedValue, ["root>", "local>", "before all", "<local"]
-                     + peerEntry + first + second + peerExit
-                     + peerEntry + tail + peerExit + ["local>", "after all", "<local", "<root"],
-                     "asynchronous: \(asynchronous)")
+      XCTAssertEqual(log.wrappedValue, expected, "asynchronous: \(asynchronous)")
       let aroundContexts = contexts.wrappedValue.filter { $0.name.hasPrefix("around") }
 
       XCTAssertEqual(aroundContexts.map(\.path), [["root", "around each peer: wrapper"],

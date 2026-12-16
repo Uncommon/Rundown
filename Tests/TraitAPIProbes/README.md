@@ -113,6 +113,8 @@ The source-path branch assumes the Testing module bundled with the supported too
 
 ## Validation evidence and limits
 
+Swift 6.2 CI follow-up (December 15): simplified an expected trace's array concatenation after a compiler timeout, and replaced implicit sync-to-async fixture callback conversions flagged by that compiler. Local Swift 6.4.2 checks passed 15 focused XCTest cases, five Swift Testing tests with three expected known issues, fresh-source production probes with all eleven expected failures, and all 42 separately built invalid-sequence diagnostics. The subprocess wrapper hit its existing local sandbox limitation; the fixture was checked separately. Swift 6.2 CI confirmation remains pending.
+
 Final local T4 checkpoint (December 15): Xcode 27.2 / Swift 6.4.2, SwiftSyntax 604.0.0, and the installed 27.2 SDKs:
 
 | Check | Result |

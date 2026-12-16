@@ -72,7 +72,9 @@ public func it<Value>(_ description: String,
                       column: Int = #column,
                       execute: @escaping @Sendable (Value) async throws -> Void) -> It<AsyncCall> {
   .init(description, traits, fileID: fileID, filePath: filePath, line: line, column: column, execute: {
-    try await runFixture(make: fixture.make, cleanup: fixture.cleanup, execute: execute)
+    try await runFixture(make: { try fixture.make() },
+                         cleanup: { try fixture.cleanup($0) },
+                         execute: execute)
   })
 }
 
