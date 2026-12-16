@@ -4,8 +4,12 @@ import Rundown
 import RundownSwiftTesting
 import Testing
 
-private extension Rundown.Tag {
-  @Rundown.Tag static var externalScope: Self
+private extension SpecTag {
+  @SpecTag static var externalScope: Self
+}
+
+private extension Tag {
+  @Tag static var externalHost: Self
 }
 
 extension Testing.Trait where Self == Testing.ConditionTrait {
@@ -43,7 +47,7 @@ struct PublicSharedScope: Rundown.AsyncScopeTrait, Testing.TestTrait, Testing.Su
   }
 }
 
-@Test(PublicSharedScope())
+@Test(.tags(.externalHost), PublicSharedScope())
 func sharesScopeHelperWithNativeRundownTraits() async throws {
   let scope: any Rundown.ScopeTrait = PublicSharedScope()
   let group: ExampleGroup<AsyncCall> = describe("external scope", scope) {

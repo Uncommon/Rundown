@@ -1,42 +1,42 @@
 import XCTest
 @testable import Rundown
 
-private extension Rundown.Tag {
-  @Rundown.Tag static var service: Self
-  @Rundown.Tag static var root: Self
-  @Rundown.Tag static var unrelated: Self
-  @Rundown.Tag static var fast: Self
-  @Rundown.Tag static var other: Self
-  @Rundown.Tag static var slow: Self
-  @Rundown.Tag static var FAST: Self
-  @Rundown.Tag static var missing: Self
-  @Rundown.Tag static var all: Self
-  @Rundown.Tag static var first: Self
-  @Rundown.Tag static var second: Self
-  @Rundown.Tag static var inherited: Self
-  @Rundown.Tag static var selected: Self
+private extension SpecTag {
+  @SpecTag static var service: Self
+  @SpecTag static var root: Self
+  @SpecTag static var unrelated: Self
+  @SpecTag static var fast: Self
+  @SpecTag static var other: Self
+  @SpecTag static var slow: Self
+  @SpecTag static var FAST: Self
+  @SpecTag static var missing: Self
+  @SpecTag static var all: Self
+  @SpecTag static var first: Self
+  @SpecTag static var second: Self
+  @SpecTag static var inherited: Self
+  @SpecTag static var selected: Self
 
   enum Network {
-    @Rundown.Tag static var fast: Rundown.Tag
-    @Rundown.Tag static var `default`: Rundown.Tag
+    @SpecTag static var fast: SpecTag
+    @SpecTag static var `default`: SpecTag
   }
 }
 
-private extension Rundown.Tag.Network {
-  @Rundown.Tag static var slow: Rundown.Tag
+private extension SpecTag.Network {
+  @SpecTag static var slow: SpecTag
 }
 
 private struct ServiceTags: MetadataTrait {
   var traitMetadata: TraitMetadata { .init(tags: [.service]) }
 }
 
-final class TagDeclarationTests: XCTestCase {
+final class SpecTagDeclarationTests: XCTestCase {
   func testTagNamesPreserveNamespacesAndEscapedIdentifiers() {
-    XCTAssertEqual(Rundown.Tag.fast.name, "fast")
-    XCTAssertEqual(Rundown.Tag.Network.fast.name, "Network.fast")
-    XCTAssertEqual(Rundown.Tag.Network.default.name, "Network.default")
-    XCTAssertEqual(Rundown.Tag.Network.slow.name, "Network.slow")
-    XCTAssertNotEqual(Rundown.Tag.fast, Rundown.Tag.Network.fast)
+    XCTAssertEqual(SpecTag.fast.name, "fast")
+    XCTAssertEqual(SpecTag.Network.fast.name, "Network.fast")
+    XCTAssertEqual(SpecTag.Network.default.name, "Network.default")
+    XCTAssertEqual(SpecTag.Network.slow.name, "Network.slow")
+    XCTAssertNotEqual(SpecTag.fast, SpecTag.Network.fast)
   }
 }
 
@@ -74,7 +74,7 @@ extension MultiRunTests {
 
   func testTagFilteringWithNoMatchesEntersNoConditionsScopesOrHooks() async throws {
     try await useAllRunners { runner, type in
-      for tags: Set<Rundown.Tag> in [[], [.missing]] {
+      for tags: Set<SpecTag> in [[], [.missing]] {
         let log = Box([String]())
         let group: ExampleGroup<SyncCall> = describe("root", RecordingScope("unexpected", log: log),
                                                    .enabled { XCTFail("Unmatched root condition"); return true }) {

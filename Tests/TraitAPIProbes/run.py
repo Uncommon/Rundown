@@ -70,7 +70,7 @@ def main():
         # Use the actual retained API declarations, not a shadow protocol hierarchy.
         production = root.parents[1] / "Sources/Rundown"
         core_sources = [production / name for name in
-                        ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/Tag.swift", "Traits/ConditionTraits.swift", "Traits/Conditions.swift")]
+                        ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/SpecTag.swift", "Traits/ConditionTraits.swift", "Traits/Conditions.swift")]
         core_sources += [root / name for name in ("Core.swift", "ScopeSignatures.swift")]
         for module, sources, extra in [("TraitProbeCore", core_sources, []),
                                        ("TraitProbeIntegration", [root / "Integration.swift"], testing)]:
@@ -112,7 +112,7 @@ def main():
                                for name in ("RundownMacros-tool", "RundownMacros")
                                if (directory / name).is_file()), None)
                 if plugin is None:
-                    raise SystemExit("Rundown macro executable required beside cached modules for @Tag checks")
+                    raise SystemExit("Rundown macro executable required beside cached modules for @SpecTag checks")
             actual += ["-load-plugin-executable", f"{plugin}#RundownMacros"]
             # Check the real core before emitting any integration module. Scan
             # transitive dependencies even though Testing is available on -F.

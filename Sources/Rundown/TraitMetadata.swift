@@ -1,10 +1,10 @@
 /// Comments, tags, and a declaration location describing a trait, independent of its test host.
 public struct TraitMetadata: Sendable {
   public let comments: [String]
-  public let tags: Set<Tag>
+  public let tags: Set<SpecTag>
   public let sourceLocation: DeclarationLocation?
 
-  public init(comments: [String] = [], tags: Set<Tag> = [], sourceLocation: DeclarationLocation? = nil) {
+  public init(comments: [String] = [], tags: Set<SpecTag> = [], sourceLocation: DeclarationLocation? = nil) {
     self.comments = comments
     self.tags = tags
     self.sourceLocation = sourceLocation

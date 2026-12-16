@@ -18,7 +18,7 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   let afterAllHooks: [AfterAll]
   let elements: [any TestExample]
   /// Tags requested for selection, or `nil` to leave the group unfiltered.
-  private(set) var tagFilter: Set<Tag>?
+  private(set) var tagFilter: Set<SpecTag>?
   
   public var isDeepFocused: Bool {
     !isExcluded && (isFocused || elements.contains(where: \.isDeepFocused))
@@ -96,7 +96,7 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   /// Focus and exclusion still apply, and hooks run only for retained lifecycles.
   /// An empty set selects no examples. Calling this again replaces the filter.
   /// Filters on nested groups must also match.
-  public func includingTags(_ tags: Set<Tag>) -> Self {
+  public func includingTags(_ tags: Set<SpecTag>) -> Self {
     var group = self
     group.tagFilter = tags
     return group

@@ -1,8 +1,8 @@
 // An external client of Rundown alone, with no integration or fixture imports.
 import Rundown
 
-extension Rundown.Tag {
-  @Rundown.Tag static var fast: Self
+extension SpecTag {
+  @SpecTag static var fast: Self
 }
 
 struct CoreOnlyCondition: SyncConditionTrait, MetadataTrait {

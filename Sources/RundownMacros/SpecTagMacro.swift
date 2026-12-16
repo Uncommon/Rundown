@@ -3,7 +3,7 @@ import SwiftSyntaxBuilder
 import SwiftSyntaxMacros
 
 /// Generates a tag accessor whose identity is its declared member path.
-public struct TagMacro: AccessorMacro {
+public struct SpecTagMacro: AccessorMacro {
   public static func expansion(of node: AttributeSyntax,
                                providingAccessorsOf declaration: some DeclSyntaxProtocol,
                                in context: some MacroExpansionContext) throws -> [AccessorDeclSyntax] {
@@ -15,40 +15,40 @@ public struct TagMacro: AccessorMacro {
           let identifier = binding.pattern.as(IdentifierPatternSyntax.self),
           binding.initializer == nil, binding.accessorBlock == nil
     else {
-      throw MacroExpansionErrorMessage("@Rundown.Tag requires a static var without an initializer or accessors")
+      throw MacroExpansionErrorMessage("@Rundown.SpecTag requires a static var without an initializer or accessors")
     }
 
     var path: [String] = []
     for ancestor in context.lexicalContext.reversed() {
       if let extensionDecl = ancestor.as(ExtensionDeclSyntax.self) {
         guard let components = typePath(extensionDecl.extendedType)
-        else { throw MacroExpansionErrorMessage("@Rundown.Tag requires an extension of Rundown.Tag or a nested type") }
+        else { throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type") }
         path += components
       }
       else if let type = ancestor.as(EnumDeclSyntax.self) { path.append(name(type.name)) }
       else if let type = ancestor.as(StructDeclSyntax.self) { path.append(name(type.name)) }
       else if let type = ancestor.as(ClassDeclSyntax.self) { path.append(name(type.name)) }
       else {
-        throw MacroExpansionErrorMessage("@Rundown.Tag requires an extension of Rundown.Tag or a nested type")
+        throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
       }
     }
-    if path.starts(with: ["Rundown", "Tag"]) { path.removeFirst(2) }
-    else if path.first == "Tag" { path.removeFirst() }
+    if path.starts(with: ["Rundown", "SpecTag"]) { path.removeFirst(2) }
+    else if path.first == "SpecTag" { path.removeFirst() }
     else {
-      throw MacroExpansionErrorMessage("@Rundown.Tag requires an extension of Rundown.Tag or a nested type")
+      throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
     }
 
     guard let type = binding.typeAnnotation?.type,
           let declaredType = typePath(type),
-          declaredType == ["Tag"] || declaredType == ["Rundown", "Tag"]
+          declaredType == ["SpecTag"] || declaredType == ["Rundown", "SpecTag"]
             || (declaredType == ["Self"] && path.isEmpty)
     else {
-      throw MacroExpansionErrorMessage("@Rundown.Tag requires type Rundown.Tag, or Self directly inside Tag")
+      throw MacroExpansionErrorMessage("@Rundown.SpecTag requires type Rundown.SpecTag, or Self directly inside SpecTag")
     }
     path.append(name(identifier.identifier))
     let tagName = path.joined(separator: ".")
 
-    return ["get { Rundown.Tag.__fromStaticMember(\(literal: tagName)) }"]
+    return ["get { Rundown.SpecTag.__fromStaticMember(\(literal: tagName)) }"]
   }
 
   private static func name(_ token: TokenSyntax) -> String {

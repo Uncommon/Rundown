@@ -73,7 +73,7 @@ package struct ExampleNode: Sendable {
   package let declarationLocation: DeclarationLocation?
   package private(set) var traits: [any Trait]
   /// Tags requested by this group's filter, or `nil` if it has no filter.
-  private(set) var tagFilter: Set<Tag>? = nil
+  private(set) var tagFilter: Set<SpecTag>? = nil
   let isolation: Isolation
   let execution: Execution
 
@@ -164,7 +164,7 @@ package struct ExampleNode: Sendable {
   /// accepts any of its requested tags; tags come from the example and its
   /// ancestors. Groups without matches and their hooks are deselected.
   /// Hooks' own tags do not affect example selection.
-  private func resolvingTagFilters(inheriting inherited: Set<Tag>, filters: [Set<Tag>]) -> Self {
+  private func resolvingTagFilters(inheriting inherited: Set<SpecTag>, filters: [Set<SpecTag>]) -> Self {
     guard isSelected
     else { return self }
     let filters = tagFilter.map { filters + [$0] } ?? filters
