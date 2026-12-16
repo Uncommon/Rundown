@@ -72,13 +72,15 @@ The former `Lifecycle.swift` reference runner was removed after its behavior gai
 
 The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production `RundownSwiftTestingTests/ConditionTraitTests.swift` verifies the concrete async witness, absence of synchronous support, comment/location conversion, both results of synchronous/asynchronous factories, unconditional disabling, original thrown errors, custom factories, and user-owned dual conformers. `ImportedConditionTests.swift` executes imported conditions through plain and hosted runners using their production traversal.
 
-`RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Broader scope failure, concurrency, cancellation, and discovery coverage remains T4 work.
+`RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Dedicated discovery and shared-conformer coverage remains T4 work.
 
 It also checks execution through `any ScopeTrait` and rejection of a parent-only conformer before setup. The core-only external client passes an erased parent value through the public DSL.
 
 `RundownTests/ScopeBoundaryTests.swift` verifies group scopes enter once around their descendants, repeated attachments retain local declaration order, focus/exclusion prevents scope entry, and all eight hook phases retain their invocation boundaries and actual paths. It shares the recording scope in `ScopeTestSupport.swift` with the initial execution tests.
 
 `ScopeBodyCallTests.swift` checks callback omission/repetition across all four execution flavors, caught violations, concurrent calls, and retry after an inner failure. `ScopeLifecycleTests.swift` checks hook/fixture/body failure cleanup under both reporter policies and traversal modes, plus suspended async-fixture cleanup inside scopes.
+
+`ScopeCompositionTests.swift` checks all four flavors against incompatible scopes and entry/exit failures at roots, groups, examples, and every hook phase. `ScopeConcurrencyTests.swift` covers GCD-local bindings and concurrent/reused async trees with independent task locals and fixtures. Hosted `ScopeCancellationTests.swift` covers suspended scope entry/exit, cleanup scopes, and child cancellation; `ScopeReportingTests.swift` checks actual issue paths and declaration locations.
 
 ## Compile-time compatibility
 
@@ -108,6 +110,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Compatibility/cancellation checkpoint (December 15): 263 core XCTest cases, one mixed-framework XCTest case, and 83 Swift Testing tests passed with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 
 Shared scope-protocol refinement (December 15): 257 core XCTest cases, one mixed-framework XCTest case, and 77 Swift Testing tests passed with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 

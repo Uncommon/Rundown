@@ -59,6 +59,10 @@ extension ExampleNode {
   private func runTraitScopes(_ scopes: ArraySlice<any ScopeTrait>, _ context: TraitContext,
                               _ reporter: any Reporter,
                               _ body: @Sendable () async throws -> Void) async throws -> Outcome {
+    // Scope entry may suspend. Recheck before another scope or the lifecycle
+    // starts, while still allowing cleanup hooks and their scopes to enter.
+    guard !reporter.shouldStop || isCleanupHook
+    else { return .completed }
     guard let scope = scopes.first
     else {
       try await body()
@@ -103,6 +107,13 @@ extension ExampleNode {
       return failure
     }
     return outcome.wrappedValue
+  }
+
+  private var isCleanupHook: Bool {
+    switch kind {
+      case .hook(.afterEach), .hook(.afterEachPeer), .hook(.afterAll): true
+      default: false
+    }
   }
 
   private func callScope(_ scope: any ScopeTrait, _ context: TraitContext,

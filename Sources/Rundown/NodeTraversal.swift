@@ -594,8 +594,8 @@ extension ExampleNode {
 }
 
 extension ExampleNode {
-  /// Checks whether selected "around" hooks can wrap asynchronous execution.
-  /// A synchronous "around" hook produces a `SynchronousAroundHookError` before setup.
+  /// Checks whether selected scopes and around hooks support asynchronous execution.
+  /// Incompatible scopes or synchronous around hooks are reported before setup.
   /// Returns false if stopping or a conflict is recorded; throws if the
   /// reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
@@ -614,11 +614,10 @@ extension ExampleNode {
     return false
   }
 
-  /// Checks whether all selected conditions support synchronous evaluation,
-  /// including cleanup-hook conditions, without evaluating any predicates.
-  /// An async-only condition produces an `AsynchronousConditionError` before
-  /// setup. Returns false if stopping or a conflict is recorded; throws if the
-  /// reporter requests propagation.
+  /// Checks selected scopes and conditions for synchronous execution, including
+  /// cleanup hooks, without evaluating predicates. Reports incompatible scopes
+  /// or async-only conditions before setup. Returns false if stopping or a
+  /// conflict is recorded; throws if the reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
     guard !reporter.shouldStop
     else { return false }

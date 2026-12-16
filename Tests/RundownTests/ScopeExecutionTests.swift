@@ -281,12 +281,19 @@ final class MainActorScopeExecutionTests: Rundown.TestCase {
 
     try sync.runActivity(under: self)
     let async: ExampleGroup<AsyncMainCall> = describe("async", multiScope, scope) {
-      beforeEach { state.events.append("setup") }
+      beforeEach {
+        XCTAssertEqual(ScopeValues.names, ["root"])
+        state.events.append("setup")
+      }
       it("accesses actor state after suspension") {
         await Task.yield()
+        XCTAssertEqual(ScopeValues.names, ["root"])
         state.events.append("body")
       }
-      afterEach { state.events.append("cleanup") }
+      afterEach {
+        XCTAssertEqual(ScopeValues.names, ["root"])
+        state.events.append("cleanup")
+      }
     }
     try await async.run()
     XCTAssertEqual(state.events, ["sync>", "setup", "body", "cleanup", "<sync",
