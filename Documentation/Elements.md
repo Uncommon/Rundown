@@ -85,9 +85,16 @@ Traits are modifiers that can be added to any test element. The currently implem
 
 #### Tags
 
-Add `.tags("fast", "storage")` to classify examples. Tags on a group also apply to its descendant examples. Names are case-sensitive; reusable names can be declared as static properties on `Rundown.Tag`.
+Declare tags as static properties, then apply them with `.tags(.fast, .storage)`:
 
-Call `.includingTags(["fast"])` on a group to get a copy that selects only examples matching any requested tag. It can be run directly or included in a `spec` builder. Focus and exclusion still apply, and the required hooks remain selected. An empty filter selects nothing; nested filters must also match.
+```swift
+extension Rundown.Tag {
+  @Rundown.Tag static var fast: Self
+  @Rundown.Tag static var storage: Self
+}
+```
+
+Tags on a group also apply to its descendant examples. Call `.includingTags([.fast])` on a group to get a copy that selects only examples matching any requested tag. It can be run directly or included in a `spec` builder. Focus and exclusion still apply, and the required hooks remain selected. An empty filter selects nothing; nested filters must also match.
 
 #### Conditions
 

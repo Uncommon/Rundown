@@ -1,6 +1,10 @@
 // An external client of Rundown alone, with no integration or fixture imports.
 import Rundown
 
+extension Rundown.Tag {
+  @Rundown.Tag static var fast: Self
+}
+
 struct CoreOnlyCondition: SyncConditionTrait, MetadataTrait {
   var traitMetadata: TraitMetadata {
     .init(comments: ["Service available"],
@@ -49,7 +53,7 @@ func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
 
   return describe("core sync", scope, .enabled(if: true)) {
     beforeEach("service", CoreOnlyCondition()) {}
-    it("accepts native condition shorthand", .enabled(if: true), .tags("fast")) {}
+    it("accepts native condition shorthand", .enabled(if: true), .tags(.fast)) {}
     afterEach("cleanup", .disabled(if: false)) {}
   }
 }
@@ -66,6 +70,6 @@ func runCoreOnlyGroups() async throws {
   let condition: any AsyncConditionTrait = CoreOnlyCondition()
 
   _ = try await condition.evaluate()
-  try coreOnlySynchronousGroup().includingTags(["fast"]).run()
+  try coreOnlySynchronousGroup().includingTags([.fast]).run()
   try await coreOnlyAsynchronousGroup().run()
 }

@@ -30,7 +30,7 @@ python3 Tests/TraitAPIProbes/run.py --require-swift 6.4 \
   --rundown-macro-plugin .build/out/Products/Debug/RundownMacros
 ```
 
-Alternatively, `--rundown-modules <path>` accepts an existing matching `Modules` directory containing `Rundown.swiftmodule`. Incompatible cached modules fail explicitly. Artifact locations vary with SwiftPM/toolchain versions.
+Alternatively, `--rundown-modules <path>` accepts an existing matching `Modules` directory containing `Rundown.swiftmodule`. The matching macro executable must be in that directory or its parent for the client `@Tag` declarations. Incompatible cached modules fail explicitly. Artifact locations vary with SwiftPM/toolchain versions.
 
 The optional mode emits the full current Rundown sources when a macro executable is supplied, the four standard Swift Testing adapter files plus the production `ConditionTrait.swift` conformance, and a temporary bridge for the shared fixture value into its scratch directory. It checks clients with no testable import or package access, using Xcode's Testing macro plugin. The compiler's nested subprocess sandbox is disabled for these optional compilations; outer execution permissions still apply. Experimental `@Spec` registration is checked separately by package tests and the downstream discovery fixture.
 
@@ -46,7 +46,7 @@ Before emitting the integration module, optional mode also typechecks `CoreOnlyC
 | `Integration.swift` / `TraitProbeIntegration` | Standalone concrete-conformance feasibility check against `TraitProbeCore`, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
-| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and five expected failures, including three against production scope callbacks |
+| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and eight expected diagnostics, including three against production scope callbacks and three rejecting undeclared/string tags |
 | `PublicAPIClient.swift` | Optional external client mixing condition factories, shared scope helpers, dual Rundown/Testing conformances, and hosted `@Test` usage through the production DSL |
 | `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native groups, custom condition/metadata, all four scope capabilities and read-only context, and plain run entry points; dependency scan rejects Testing/integration modules |
 
@@ -112,6 +112,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Named tag declarations (December 16): native tags now use `@Rundown.Tag static var fast: Self` declarations. String-literal construction and `RawRepresentable` conformance are removed; `.tags(.fast)` and `.includingTags([.fast])` require declared members. The macro preserves nested namespaces and escaped identifiers and diagnoses invalid declarations. Local Swift 6.4.2 / SwiftSyntax 604.0.0 validation passed 274 XCTest cases and 95 Swift Testing tests with 25 expected known issues. Fresh-source and cached-module probes passed all fourteen expected compiler diagnostics, including undeclared tags and raw strings in both tag APIs. Public clients use the macro with and without Testing imported; the core-only dependency scan still excludes Testing. All 42 separately built invalid-sequence diagnostics matched; its wrapper was excluded. Minimum-toolchain CI and platform builds were not rerun.
 
 Native tags checkpoint (December 16): added `Tag`, `.tags(...)`, metadata tags, and `ExampleGroup.includingTags(_:)`. Six tests cover all four call types, lifecycle preservation, group tags, custom metadata, nested filters, focus/exclusion, empty/unmatched filters, independent copies, renaming, and conversion. Local Swift 6.4.2 / SwiftSyntax 604.0.0 validation passed 270 XCTest cases and 95 Swift Testing tests with 25 expected known issues. Fresh-source production probes passed all eleven expected failures and the core-only client/dependency scan, now including native tags and filtering. All 42 separately built invalid-sequence diagnostics matched; the subprocess wrapper was excluded. Downstream/platform builds and fresh T5 CI were not run. Swift Testing tag conformances remain the next task.
 

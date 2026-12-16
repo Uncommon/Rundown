@@ -6,5 +6,6 @@ struct RundownPlugin: CompilerPlugin {
   let providingMacros: [Macro.Type] = [
     DeAsyncMacro.self,
     DiscoverySpecMacro.self,
+    TagMacro.self,
   ]
 }

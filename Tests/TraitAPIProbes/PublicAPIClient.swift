@@ -4,6 +4,10 @@ import Rundown
 import RundownSwiftTesting
 import Testing
 
+private extension Rundown.Tag {
+  @Rundown.Tag static var externalScope: Self
+}
+
 extension Testing.Trait where Self == Testing.ConditionTrait {
   static var requiresExternalService: Self {
     .enabled(if: true, "External service available")
@@ -44,10 +48,10 @@ func sharesScopeHelperWithNativeRundownTraits() async throws {
   let scope: any Rundown.ScopeTrait = PublicSharedScope()
   let group: ExampleGroup<AsyncCall> = describe("external scope", scope) {
     aroundEach { run in try await PublicScopeContext.withBinding(performing: run) }
-    it("uses the common binding") { #expect(PublicScopeContext.active) }
+    it("uses the common binding", .tags(.externalScope)) { #expect(PublicScopeContext.active) }
   }
 
-  try await group.run()
+  try await group.includingTags([.externalScope]).run()
 }
 
 func publicConditionValues() async throws {

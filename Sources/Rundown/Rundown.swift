@@ -34,6 +34,16 @@ internal macro DeAsyncRD(replacing oldTypes: [Any.Type] = [],
                          stripSendable: StripSendable = .none)
   = #externalMacro(module: "RundownMacros", type: "DeAsyncMacro")
 
+/// Declares a named tag as a static property of `Rundown.Tag` or a nested type.
+///
+/// ```swift
+/// extension Rundown.Tag {
+///   @Rundown.Tag static var fast: Self
+/// }
+/// ```
+@attached(accessor)
+public macro Tag() = #externalMacro(module: "RundownMacros", type: "TagMacro")
+
 public enum StripSendable {
   case none, parameters, function, all
 }

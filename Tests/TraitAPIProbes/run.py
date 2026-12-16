@@ -107,6 +107,13 @@ def main():
                 if not (modules / "Rundown.swiftmodule").exists():
                     raise SystemExit(f"No existing Rundown.swiftmodule in {modules}")
                 actual += ["-I", str(modules)]
+                plugin = next((directory / name
+                               for directory in (modules, modules.parent)
+                               for name in ("RundownMacros-tool", "RundownMacros")
+                               if (directory / name).is_file()), None)
+                if plugin is None:
+                    raise SystemExit("Rundown macro executable required beside cached modules for @Tag checks")
+            actual += ["-load-plugin-executable", f"{plugin}#RundownMacros"]
             # Check the real core before emitting any integration module. Scan
             # transitive dependencies even though Testing is available on -F.
             core_client = str(root / "CoreOnlyClient.swift")
