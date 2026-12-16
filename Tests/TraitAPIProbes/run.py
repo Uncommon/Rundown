@@ -70,7 +70,7 @@ def main():
         # Use the actual retained API declarations, not a shadow protocol hierarchy.
         production = root.parents[1] / "Sources/Rundown"
         core_sources = [production / name for name in
-                        ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/ConditionTraits.swift", "Traits/Conditions.swift")]
+                        ("Trait.swift", "DeclarationLocation.swift", "TraitMetadata.swift", "Traits/Tag.swift", "Traits/ConditionTraits.swift", "Traits/Conditions.swift")]
         core_sources += [root / name for name in ("Core.swift", "ScopeSignatures.swift")]
         for module, sources, extra in [("TraitProbeCore", core_sources, []),
                                        ("TraitProbeIntegration", [root / "Integration.swift"], testing)]:

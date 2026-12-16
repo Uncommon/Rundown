@@ -17,6 +17,8 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   let afterEachPeerHooks: [AfterEachPeer]
   let afterAllHooks: [AfterAll]
   let elements: [any TestExample]
+  /// Tags requested for selection, or `nil` to leave the group unfiltered.
+  private(set) var tagFilter: Set<Tag>?
   
   public var isDeepFocused: Bool {
     !isExcluded && (isFocused || elements.contains(where: \.isDeepFocused))
@@ -73,17 +75,31 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   
   /// Returns the group with a different name
   public func named(_ name: String) -> Self {
-    return Self.init(description: name,
-                     traits: traits,
-                     beforeAll: beforeAllHooks,
-                     aroundEach: aroundEachHooks,
-                     beforeEach: beforeEachHooks,
-                     afterEach: afterEachHooks,
-                     aroundEachPeer: aroundEachPeerHooks,
-                     beforeEachPeer: beforeEachPeerHooks,
-                     afterEachPeer: afterEachPeerHooks,
-                     afterAll: afterAllHooks,
-                     elements: elements)
+    var group = Self.init(description: name,
+                          traits: traits,
+                          beforeAll: beforeAllHooks,
+                          aroundEach: aroundEachHooks,
+                          beforeEach: beforeEachHooks,
+                          afterEach: afterEachHooks,
+                          aroundEachPeer: aroundEachPeerHooks,
+                          beforeEachPeer: beforeEachPeerHooks,
+                          afterEachPeer: afterEachPeerHooks,
+                          afterAll: afterAllHooks,
+                          elements: elements)
+    group.tagFilter = tagFilter
+    return group
+  }
+
+  /// Returns a copy that selects only examples matching any of `tags`.
+  ///
+  /// Tags on enclosing groups apply to their descendant examples.
+  /// Focus and exclusion still apply, and hooks run only for retained lifecycles.
+  /// An empty set selects no examples. Calling this again replaces the filter.
+  /// Filters on nested groups must also match.
+  public func includingTags(_ tags: Set<Tag>) -> Self {
+    var group = self
+    group.tagFilter = tags
+    return group
   }
   
   @DeAsyncRD
@@ -121,6 +137,7 @@ extension ExampleGroup where Call == AsyncCall {
     // Async traversal can execute sync children without changing their call
     // types. Keep their original declarations and closures intact.
     self.elements = other.elements
+    self.tagFilter = other.tagFilter
   }
 }
 

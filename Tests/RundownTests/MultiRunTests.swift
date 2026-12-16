@@ -905,5 +905,6 @@ extension ExampleGroup where Call == SyncMainCall {
                     preconditionFailure("unexpected element")
                 }
               })
+    if let tags = other.tagFilter { self = includingTags(tags) }
   }
 }

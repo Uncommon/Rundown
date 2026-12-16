@@ -2,7 +2,7 @@
 
 Compile and interoperability checks for [the traits roadmap](../../TRAITS_PLAN.md). The fixture checks the retained condition/metadata API, direct Swift Testing reuse, factory lookup, and callback isolation. Runtime condition lifecycles are verified in production package tests.
 
-The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, `Traits/ConditionTraits.swift`, and `Traits/Conditions.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy or lifecycle runner. Body overload sketches remain fixture-only; condition factories use their production implementations. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
+The standalone core compiles `Trait.swift`, `DeclarationLocation.swift`, `TraitMetadata.swift`, `Traits/Tag.swift`, `Traits/ConditionTraits.swift`, and `Traits/Conditions.swift` directly from production into `TraitProbeCore`, without a Testing framework search path. There is no duplicate protocol hierarchy or lifecycle runner. Body overload sketches remain fixture-only; condition factories use their production implementations. Applicability, recursive traits, descriptors, attachment/invocation IDs, scope-boundary selection, and erased-trait conversion are omitted.
 
 ## Running the checks
 
@@ -112,6 +112,10 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Native tags checkpoint (December 16): added `Tag`, `.tags(...)`, metadata tags, and `ExampleGroup.includingTags(_:)`. Six tests cover all four call types, lifecycle preservation, group tags, custom metadata, nested filters, focus/exclusion, empty/unmatched filters, independent copies, renaming, and conversion. Local Swift 6.4.2 / SwiftSyntax 604.0.0 validation passed 270 XCTest cases and 95 Swift Testing tests with 25 expected known issues. Fresh-source production probes passed all eleven expected failures and the core-only client/dependency scan, now including native tags and filtering. All 42 separately built invalid-sequence diagnostics matched; the subprocess wrapper was excluded. Downstream/platform builds and fresh T5 CI were not run. Swift Testing tag conformances remain the next task.
+
+T4 CI completion (December 16): the user reported the CI rerun passed, including the Swift 6.2 fixes. This completes T4's compiler/SwiftSyntax and platform matrix validation and is separate from the local T5 results above.
 
 Swift 6.2 CI follow-up (December 15): simplified an expected trace's array concatenation after a compiler timeout, and replaced implicit sync-to-async fixture callback conversions flagged by that compiler. Local Swift 6.4.2 checks passed 15 focused XCTest cases, five Swift Testing tests with three expected known issues, fresh-source production probes with all eleven expected failures, and all 42 separately built invalid-sequence diagnostics. The subprocess wrapper hit its existing local sandbox limitation; the fixture was checked separately. Swift 6.2 CI confirmation remains pending.
 

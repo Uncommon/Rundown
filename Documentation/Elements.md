@@ -83,6 +83,12 @@ Traits are modifiers that can be added to any test element. The currently implem
 
 `.focused` limits execution to focused examples or groups and their enclosing hooks. If any elements are focused, then only they will run; if no elements are focused, then all will run. `.excluded` leaves an element out, even if it contains focused descendants. The shortcuts `fIt`, `fContext`, and `fDescribe` focus elements; their `x` counterparts exclude them. Groups with no selected children do not run their hooks.
 
+#### Tags
+
+Add `.tags("fast", "storage")` to classify examples. Tags on a group also apply to its descendant examples. Names are case-sensitive; reusable names can be declared as static properties on `Rundown.Tag`.
+
+Call `.includingTags(["fast"])` on a group to get a copy that selects only examples matching any requested tag. It can be run directly or included in a `spec` builder. Focus and exclusion still apply, and the required hooks remain selected. An empty filter selects nothing; nested filters must also match.
+
 #### Conditions
 
 Use `.enabled(if:)`, `.disabled(if:)`, or unconditional `.disabled("reason")`. Closure forms such as `.enabled { ... }` also accept async predicates.

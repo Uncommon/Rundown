@@ -72,6 +72,8 @@ package struct ExampleNode: Sendable {
   let name: String
   package let declarationLocation: DeclarationLocation?
   package private(set) var traits: [any Trait]
+  /// Tags requested by this group's filter, or `nil` if it has no filter.
+  private(set) var tagFilter: Set<Tag>? = nil
   let isolation: Isolation
   let execution: Execution
 
@@ -151,6 +153,39 @@ package struct ExampleNode: Sendable {
     node.children = children.map { $0.deselectingSubtree() }
     node.hooks = hooks.mapValues { $0.map { $0.deselectingSubtree() } }
     return node
+  }
+
+  /// Whether a selected group in this subtree requests tag filtering.
+  var hasTagFilters: Bool {
+    isSelected && (tagFilter != nil || children.contains(where: \.hasTagFilters))
+  }
+
+  /// Retains examples matching every enclosing group's filter. Each filter
+  /// accepts any of its requested tags; tags come from the example and its
+  /// ancestors. Groups without matches and their hooks are deselected.
+  /// Hooks' own tags do not affect example selection.
+  private func resolvingTagFilters(inheriting inherited: Set<Tag>, filters: [Set<Tag>]) -> Self {
+    guard isSelected
+    else { return self }
+    let filters = tagFilter.map { filters + [$0] } ?? filters
+    let tags = traits.reduce(into: inherited) { tags, trait in
+      if let metadata = trait as? any MetadataTrait {
+        tags.formUnion(metadata.traitMetadata.tags)
+      }
+    }
+
+    if isExample {
+      return filters.allSatisfy { !tags.isDisjoint(with: $0) } ? self : deselectingSubtree()
+    }
+    var node = self
+    node.children = children.map { $0.resolvingTagFilters(inheriting: tags, filters: filters) }
+    return node.selectedChildren.isEmpty ? node.deselectingSubtree() : node
+  }
+
+  /// Applies filters after the tree is assembled so nested groups can match
+  /// tags on their ancestors. Trees without filters do not inspect metadata.
+  fileprivate func resolvingTagFilters() -> Self {
+    hasTagFilters ? resolvingTagFilters(inheriting: [], filters: []) : self
   }
 
   /// Returns description paths for focused elements excluded directly or by
@@ -273,6 +308,11 @@ extension AsyncMainCall: NodeCallType {
 /// Elements that can describe themselves as a node, whatever their call type
 protocol NodeConvertible {
   var node: ExampleNode { get }
+  var nodeBeforeTagFiltering: ExampleNode { get }
+}
+
+extension NodeConvertible {
+  var nodeBeforeTagFiltering: ExampleNode { node }
 }
 
 extension ExampleGroup: NodeConvertible where Call: NodeCallType {}
@@ -301,14 +341,17 @@ extension ExampleGroup where Call: NodeCallType {
   var node: ExampleNode { makeNode() }
 
   fileprivate func makeNode() -> ExampleNode {
-    nodeBeforeSelection.resolvingSelection()
+    nodeBeforeTagFiltering.resolvingTagFilters()
   }
+
+  var nodeBeforeTagFiltering: ExampleNode { nodeBeforeSelection.resolvingSelection() }
 
   private var nodeBeforeSelection: ExampleNode {
     ExampleNode(kind: .group,
                 name: description,
                 declarationLocation: nil,
                 traits: traits,
+                tagFilter: tagFilter,
                 isolation: Call.nodeIsolation,
                 execution: Call.nodeExecution,
                 body: nil,
@@ -318,7 +361,7 @@ extension ExampleGroup where Call: NodeCallType {
                 children: elements.map { element in
                   guard let convertible = element as? any NodeConvertible
                   else { preconditionFailure("unexpected element type") }
-                  return convertible.node
+                  return convertible.nodeBeforeTagFiltering
                 },
                 hooks: [
                   .beforeAll: beforeAllHooks.map { $0.node(.beforeAll) },

@@ -49,7 +49,7 @@ func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
 
   return describe("core sync", scope, .enabled(if: true)) {
     beforeEach("service", CoreOnlyCondition()) {}
-    it("accepts native condition shorthand", .enabled(if: true)) {}
+    it("accepts native condition shorthand", .enabled(if: true), .tags("fast")) {}
     afterEach("cleanup", .disabled(if: false)) {}
   }
 }
@@ -66,6 +66,6 @@ func runCoreOnlyGroups() async throws {
   let condition: any AsyncConditionTrait = CoreOnlyCondition()
 
   _ = try await condition.evaluate()
-  try coreOnlySynchronousGroup().run()
+  try coreOnlySynchronousGroup().includingTags(["fast"]).run()
   try await coreOnlyAsynchronousGroup().run()
 }
