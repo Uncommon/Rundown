@@ -20,6 +20,36 @@ struct PublicSharedCondition: Rundown.SyncConditionTrait, Rundown.MetadataTrait,
   func evaluateSynchronously() throws -> Bool { true }
 }
 
+private enum PublicScopeContext {
+  @TaskLocal static var active = false
+
+  static func withBinding(performing body: @Sendable () async throws -> Void) async throws {
+    try await $active.withValue(true) { try await body() }
+  }
+}
+
+struct PublicSharedScope: Rundown.AsyncScopeTrait, Testing.TestTrait, Testing.SuiteTrait, Testing.TestScoping {
+  func provideScope(for context: Rundown.TraitContext, performing body: Rundown.AsyncCall.Callback) async throws {
+    try await PublicScopeContext.withBinding(performing: body)
+  }
+
+  func provideScope(for test: Testing.Test, testCase: Testing.Test.Case?,
+                    performing body: @Sendable () async throws -> Void) async throws {
+    try await PublicScopeContext.withBinding(performing: body)
+  }
+}
+
+@Test(PublicSharedScope())
+func sharesScopeHelperWithNativeRundownTraits() async throws {
+  let scope: any Rundown.ScopeTrait = PublicSharedScope()
+  let group: ExampleGroup<AsyncCall> = describe("external scope", scope) {
+    aroundEach { run in try await PublicScopeContext.withBinding(performing: run) }
+    it("uses the common binding") { #expect(PublicScopeContext.active) }
+  }
+
+  try await group.run()
+}
+
 func publicConditionValues() async throws {
   let native: any Rundown.AsyncConditionTrait = PublicSharedCondition()
   _ = try await native.evaluate()

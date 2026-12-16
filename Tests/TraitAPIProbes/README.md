@@ -47,7 +47,7 @@ Before emitting the integration module, optional mode also typechecks `CoreOnlyC
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
 | `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and five expected failures, including three against production scope callbacks |
-| `PublicAPIClient.swift` | Optional external client mixing native shorthand, qualified imported/custom factories, dual conformance, and unchanged host `@Test` usage through the actual production DSL |
+| `PublicAPIClient.swift` | Optional external client mixing condition factories, shared scope helpers, dual Rundown/Testing conformances, and hosted `@Test` usage through the production DSL |
 | `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native groups, custom condition/metadata, all four scope capabilities and read-only context, and plain run entry points; dependency scan rejects Testing/integration modules |
 
 Only core and integration share an explicit package name, verifying same-package concrete conformance. Executable/negative clients have no package identity. The standalone mode needs no macro plugin: source locations are explicit and task-local storage is constructed directly.
@@ -72,7 +72,7 @@ The former `Lifecycle.swift` reference runner was removed after its behavior gai
 
 The standalone client retains direct evaluation of both enabled and unconditional disabled Swift Testing conditions. Production `RundownSwiftTestingTests/ConditionTraitTests.swift` verifies the concrete async witness, absence of synchronous support, comment/location conversion, both results of synchronous/asynchronous factories, unconditional disabling, original thrown errors, custom factories, and user-owned dual conformers. `ImportedConditionTests.swift` executes imported conditions through plain and hosted runners using their production traversal.
 
-`RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation. Dedicated discovery and shared-conformer coverage remains T4 work.
+`RundownTests/ScopeExecutionTests.swift` covers initial native scope execution: all four callback flavors, local ordering around complete lifecycles, hook wrapping, task-local context, preflight rejection, and basic error propagation.
 
 It also checks execution through `any ScopeTrait` and rejection of a parent-only conformer before setup. The core-only external client passes an erased parent value through the public DSL.
 
@@ -81,6 +81,8 @@ It also checks execution through `any ScopeTrait` and rejection of a parent-only
 `ScopeBodyCallTests.swift` checks callback omission/repetition across all four execution flavors, caught violations, concurrent calls, and retry after an inner failure. `ScopeLifecycleTests.swift` checks hook/fixture/body failure cleanup under both reporter policies and traversal modes, plus suspended async-fixture cleanup inside scopes.
 
 `ScopeCompositionTests.swift` checks all four flavors against incompatible scopes and entry/exit failures at roots, groups, examples, and every hook phase. `ScopeConcurrencyTests.swift` covers GCD-local bindings and concurrent/reused async trees with independent task locals and fixtures. Hosted `ScopeCancellationTests.swift` covers suspended scope entry/exit, cleanup scopes, and child cancellation; `ScopeReportingTests.swift` checks actual issue paths and declaration locations.
+
+`DiscoveryScopeTests.swift` covers registered top-level/leaf scopes, filtered case plans, concurrent/reused owners, root failures/cancellation, and empty/disabled roots. `SharedScopeTests.swift` executes a dual-conforming trait and reuses its helper in an around hook; the public client independently typechecks the same pattern. Filtered-case checks use production planning/execution, not IDE automation.
 
 ## Compile-time compatibility
 
@@ -110,6 +112,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional tag/bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Discovery/shared-scope checkpoint (December 15): 263 core XCTest cases, one mixed-framework XCTest case, and 95 Swift Testing tests passed with 25 expected known issues, including two intentional root-scope failures. Fresh-source optional probes passed all eleven expected compiler failures, the shared public-client scope, and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 
 Compatibility/cancellation checkpoint (December 15): 263 core XCTest cases, one mixed-framework XCTest case, and 83 Swift Testing tests passed with 23 expected known issues. Fresh-source optional probes passed all eleven expected compiler failures and the core-only dependency check. The invalid-sequence fixture, cached-module probes, downstream/platform builds, and CI matrix were not rerun. Local toolchain: Swift 6.4.2 / SwiftSyntax 604.0.0.
 
