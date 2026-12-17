@@ -1,6 +1,10 @@
 import Rundown
 import Testing
 
+extension Testing.Tag: Rundown.SpecTagConvertible {
+  public var specTag: Rundown.SpecTag { .init(self) }
+}
+
 extension Testing.Tag.List: Rundown.MetadataTrait {
   public var traitMetadata: Rundown.TraitMetadata {
     .init(comments: comments.map(\.rawValue), tags: Set(tags.map(Rundown.SpecTag.init)))

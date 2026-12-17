@@ -55,10 +55,10 @@ func sharesScopeHelperWithNativeRundownTraits() async throws {
   let _: SpecTag = .init(Tag.externalHost)
   let group: ExampleGroup<AsyncCall> = describe("external scope", scope, metadata) {
     aroundEach { run in try await PublicScopeContext.withBinding(performing: run) }
-    it("uses the common binding", .tags(.externalScope), .tags(.externalHost)) { #expect(PublicScopeContext.active) }
+    it("uses the common binding", .tags(SpecTag.externalScope, Tag.externalHost)) { #expect(PublicScopeContext.active) }
   }
 
-  try await group.includingTags([Tag.externalHost]).run()
+  try await group.includingTags([SpecTag.externalScope, Tag.externalHost]).run()
 }
 
 func publicConditionValues() async throws {

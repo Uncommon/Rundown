@@ -38,7 +38,7 @@ If you have `try` inside an `#expect()` call, the compiler may fail to type chec
 
 ## Reusing Swift Testing traits
 
-`Testing.ConditionTrait` values can be used directly:
+While Rundown has its own condition traits, `Testing.ConditionTrait` values can also be used directly:
 
 ```swift
 let condition = Testing.ConditionTrait.enabled(if: true)
@@ -52,7 +52,9 @@ try await spec("Checkout") {
 
 Note that Swift Testing's conditions are always `async`, so you must use the `async` version of `spec()`.
 
-Custom scope traits can conform to both frameworks and delegate to a shared helper. For the [`Tenant` trait](Elements.md#scopes), add:
+Swift Testing tags can also be reused directly. Mixed calls require type-qualified values: `.tags(SpecTag.fast, Tag.integration)`. In mixed lists, Swift Testing tags are converted to Rundown's `SpecTag` values; lists containing only Swift Testing tags retain their original values.
+
+Custom scope traits can conform to both frameworks and delegate to a shared helper. For the [`Tenant` trait](Elements.md#scopes) example, add:
 
 ```swift
 extension Tenant: Testing.TestTrait, Testing.TestScoping {
@@ -86,7 +88,5 @@ struct CheckoutSpec {
 ```
 
 Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so disabled elements can still appear as cases.
-
-Scope traits attached to the root group wrap shared root setup, all retained cases, and root cleanup once. Traits attached to elements inside the spec wrap those elements' selected lifecycles.
 
 These `@Spec` tests run with the whole target, but currently do not appear in Xcode's test navigator.

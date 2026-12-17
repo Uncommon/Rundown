@@ -46,7 +46,7 @@ Before emitting the integration module, optional mode also typechecks `CoreOnlyC
 | `Integration.swift` / `TraitProbeIntegration` | Standalone concrete-conformance feasibility check against `TraitProbeCore`, shared custom condition, and a task-local wrapper helper |
 | `Client.swift` / external executable | Native/imported condition dispatch, factory lookup, and callback isolation |
 | `Negative/` | Six expected compiler failures for async/sync, callback isolation, erased Testing values, and Testing-only shorthand |
-| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and eight expected diagnostics, including three against production scope callbacks and three rejecting undeclared/string tags |
+| `DSLIntegration.swift`, `DSLClient.swift`, `DSLNegative/` | Optional temporary bridge, actual global/main-actor/hosted DSL checks, and ten expected diagnostics, including three against production scope callbacks and five rejecting undeclared/string tags |
 | `PublicAPIClient.swift` | Optional external client mixing condition factories, imported tags and filters, shared scope helpers, dual Rundown/Testing conformances, and hosted `@Test` usage through the production DSL |
 | `CoreOnlyClient.swift` | Optional external client importing only `Rundown`: native groups, custom condition/metadata, all four scope capabilities and read-only context, and plain run entry points; dependency scan rejects Testing/integration modules |
 
@@ -84,7 +84,7 @@ It also checks execution through `any ScopeTrait` and rejection of a parent-only
 
 `DiscoveryScopeTests.swift` covers registered top-level/leaf scopes, filtered case plans, concurrent/reused owners, root failures/cancellation, and empty/disabled roots. `SharedScopeTests.swift` executes a dual-conforming trait and reuses its helper in an around hook; the public client independently typechecks the same pattern. Filtered-case checks use production planning/execution, not IDE automation.
 
-`TagTraitTests.swift` checks imported tag identity, namespace/escaped names, original list order and duplicates, native/imported shorthand and filters, empty calls, mixed filters, and unchanged host tags. The external public client typechecks original `Testing.Tag.List` values through the metadata protocol, shorthand on inner elements, public identity conversion, and imported-tag filters.
+`TagTraitTests.swift` checks imported tag identity, namespace/escaped names, original list order and duplicates, native/imported shorthand and filters, empty calls, mixed-list deduplication, reusable mixed arrays, and unchanged host tags. The external public client typechecks original `Testing.Tag.List` values through the metadata protocol, mixed inner tag lists and filters, and public identity conversion. The core-only client exercises `SpecTagConvertible` arrays without importing Testing.
 
 ## Compile-time compatibility
 
@@ -115,6 +115,8 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Mixed tag values checkpoint (December 16): added the core `SpecTagConvertible` protocol, native and optional Testing conformances, and mixed `.tags(...)`/array filter overloads. Mixed values normalize to native identities; concrete overloads retain homogeneous shorthand and original Testing lists. Two new runtime tests cover deduplication, group tags, required lifecycle hooks, reusable arrays, and empty arrays. Local Swift 6.4.2 / SwiftSyntax 604.0.0 checks passed 274 XCTest cases and 102 Swift Testing tests with 25 expected known issues, both production probe modes with all sixteen expected diagnostics and the core-only dependency scan, and all 42 separately built invalid-sequence diagnostics. Its subprocess wrapper was excluded; minimum-toolchain CI and platform builds were not rerun.
 
 Imported tags checkpoint (December 16): directly conformed `Testing.Tag.List` to `MetadataTrait`, added the concrete tag factory, public `SpecTag(Tag)` conversion, and imported-tag filter overload. Original list values retain order and duplicates; only derived filtering metadata uses a set. The factory requires a first tag so its internal empty-list construction unambiguously calls Testing's factory; runtime tests cover that boundary and empty public calls. Five new tests passed, including a parameterized filter test. Full local Swift 6.4.2 / SwiftSyntax 604.0.0 validation passed 274 XCTest cases and 100 Swift Testing tests with 25 expected known issues, both production probe modes with all fourteen expected diagnostics and the core-only dependency check, and all 42 separately built invalid-sequence diagnostics. Its subprocess wrapper was excluded. Swift 6.2/6.3 source APIs were audited; minimum-toolchain CI and platform builds were not rerun. Broader integration coverage and user-facing reuse documentation remain the third T5 task.
 

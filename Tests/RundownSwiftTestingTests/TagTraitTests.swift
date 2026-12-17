@@ -35,9 +35,11 @@ struct TagTraitTests: Rundown.Suite {
     let original: Tag.List = .tags(Tag.borrowed, Tag.TagCompatibility.sharedIdentity, Tag.borrowed)
     let metadata: any Rundown.MetadataTrait = original
     let group: ExampleGroup<SyncCall> = describe("root", original) { it("retains its trait") {} }
+    let shorthand: It<SyncCall> = it("retains a homogeneous imported list", .tags(Tag.borrowed, Tag.borrowed)) {}
 
     #expect(original.tags == [Tag.borrowed, Tag.TagCompatibility.sharedIdentity, Tag.borrowed])
     #expect((group.traits.first as? Tag.List)?.tags == original.tags)
+    #expect((shorthand.traits.first as? Tag.List)?.tags == [Tag.borrowed, Tag.borrowed])
     #expect(metadata.traitMetadata.tags == [SpecTag(Tag.borrowed), SpecTag(Tag.TagCompatibility.sharedIdentity)])
     #expect(metadata.traitMetadata.comments == original.comments.map(\.rawValue))
     #expect(metadata.traitMetadata.sourceLocation == nil)
@@ -89,5 +91,42 @@ struct TagTraitTests: Rundown.Suite {
 
     try spec { group.includingTags([SpecTag.nativeOnly, SpecTag(Tag.borrowed)]) }
     #expect(events.withLock { $0 } == ["imported", "native"])
+  }
+
+  @Test func mixedListsNormalizeIdentitiesAndRetainMatchingLifecycles() throws {
+    let events = OSAllocatedUnfairLock(initialState: [String]())
+    let mixed: SpecTag.List = .tags(SpecTag.sharedIdentity, Tag.sharedIdentity,
+                                    Tag.TagCompatibility.sharedIdentity, SpecTag.sharedIdentity)
+    let group: ExampleGroup<SyncCall> = describe("root") {
+      beforeEach { events.withLock { $0.append("setup") } }
+      it("matches the native tag", .tags(.nativeOnly)) { events.withLock { $0.append("native") } }
+      context("mixed group", .tags(SpecTag.unused, Tag.borrowed)) {
+        it("inherits the imported identity") { events.withLock { $0.append("group") } }
+      }
+      it("matches both kinds", .tags(SpecTag.nativeOnly, Tag.borrowed)) { events.withLock { $0.append("both") } }
+      it("does not match", .tags(.unused)) { Issue.record("Unmatched example ran") }
+      afterEach { events.withLock { $0.append("cleanup") } }
+    }
+
+    #expect(mixed.tags == [SpecTag.sharedIdentity, SpecTag.TagCompatibility.sharedIdentity])
+    try spec { group.includingTags([SpecTag.nativeOnly, Tag.borrowed]) }
+    #expect(events.withLock { $0 } == ["setup", "native", "cleanup", "setup", "group", "cleanup",
+                                     "setup", "both", "cleanup"])
+  }
+
+  @Test func mixedValueArraysCanBeReusedAndAnEmptyArraySelectsNothing() throws {
+    let events = OSAllocatedUnfairLock(initialState: [String]())
+    let tags: [any SpecTagConvertible] = [SpecTag.nativeOnly, Tag.borrowed]
+    let empty: [any SpecTagConvertible] = []
+    let group: ExampleGroup<SyncCall> = describe("root") {
+      beforeAll { events.withLock { $0.append("setup") } }
+      it("matches the native tag", .tags(.nativeOnly)) { events.withLock { $0.append("native") } }
+      it("matches the imported tag", .tags(.borrowed)) { events.withLock { $0.append("imported") } }
+    }
+
+    try spec { group.includingTags(tags) }
+    try spec { group.includingTags(empty) }
+    try spec { group.includingTags(tags) }
+    #expect(events.withLock { $0 } == ["setup", "native", "imported", "setup", "native", "imported"])
   }
 }

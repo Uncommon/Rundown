@@ -68,8 +68,10 @@ func coreOnlyAsynchronousGroup() -> ExampleGroup<AsyncCall> {
 
 func runCoreOnlyGroups() async throws {
   let condition: any AsyncConditionTrait = CoreOnlyCondition()
+  let tags: [any SpecTagConvertible] = [SpecTag.fast]
 
   _ = try await condition.evaluate()
   try coreOnlySynchronousGroup().includingTags([.fast]).run()
+  try coreOnlySynchronousGroup().includingTags(tags).run()
   try await coreOnlyAsynchronousGroup().run()
 }

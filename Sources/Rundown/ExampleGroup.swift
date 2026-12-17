@@ -101,6 +101,14 @@ public struct ExampleGroup<Call: CallType>: TestExample {
     group.tagFilter = tags
     return group
   }
+
+  /// Returns a copy selecting examples matching any of the supplied tag values.
+  /// Converts mixed tag types to native identities using the same selection
+  /// rules as the set overload. An empty array selects no examples.
+  @_disfavoredOverload
+  public func includingTags(_ tags: [any SpecTagConvertible]) -> Self {
+    includingTags(Set(tags.map(\.specTag)))
+  }
   
   @DeAsyncRD
   public func run() async throws where Call == AsyncCall {

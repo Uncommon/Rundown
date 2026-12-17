@@ -1,7 +1,15 @@
+/// A value that supplies a native tag for mixed tag lists and example filters.
+public protocol SpecTagConvertible: Sendable {
+  /// The tag whose identity is used for matching and deduplication.
+  var specTag: SpecTag { get }
+}
+
 /// A named tag declared with `@SpecTag` and used to select examples.
-public struct SpecTag: Hashable, Sendable {
+public struct SpecTag: Hashable, SpecTagConvertible {
   /// The declared member's name, including any namespace nested inside `SpecTag`.
   public let name: String
+
+  public var specTag: Self { self }
 
   package init(name: String) {
     self.name = name
@@ -27,4 +35,13 @@ public struct SpecTag: Hashable, Sendable {
 
 public extension Trait where Self == SpecTag.List {
   static func tags(_ tags: SpecTag...) -> Self { .init(Set(tags)) }
+
+  /// Creates a native tag list from values of different tag types.
+  /// Qualify mixed tag names with their types, such as `SpecTag.fast`.
+  @_disfavoredOverload
+  static func tags<First: SpecTagConvertible>(_ first: First, _ remaining: any SpecTagConvertible...) -> Self {
+    // A generic first parameter lets homogeneous calls prefer their concrete
+    // factory instead of becoming ambiguous with this overload.
+    .init(Set([first.specTag] + remaining.map(\.specTag)))
+  }
 }
