@@ -23,7 +23,52 @@ private extension SpecTag {
   }
 }
 
+private final class TagFixtureValue {
+  let id: Int
+  var uses = 0
+
+  init(id: Int) { self.id = id }
+}
+
 struct TagTraitTests: Rundown.Suite {
+  @Test func concurrentAsyncSelectionReusesTheTreeWithFreshFixtures() async throws {
+    let state = OSAllocatedUnfairLock(initialState: (made: 0, cleaned: [Int](), bodies: [String]()))
+    let fixture = AsyncFixture {
+      await Task.yield()
+
+      let id = state.withLock { state in
+        state.made += 1
+        return state.made
+      }
+
+      return TagFixtureValue(id: id)
+    } cleanup: { value in
+      let id = value.id
+
+      #expect(value.uses == 1)
+      state.withLock { $0.cleaned.append(id) }
+    }
+    let group: ExampleGroup<AsyncCall> = describe("concurrent tags", .concurrent) {
+      it("matches the native tag", .tags(.nativeOnly), using: fixture) { value in
+        await Task.yield()
+        value.uses += 1
+        state.withLock { $0.bodies.append("native") }
+      }
+      it("matches the imported tag", .tags(.borrowed), using: fixture) { value in
+        await Task.yield()
+        value.uses += 1
+        state.withLock { $0.bodies.append("imported") }
+      }
+      it("remains unselected", .tags(.unused), using: fixture) { _ in Issue.record("Unmatched example ran") }
+    }
+
+    try await spec { group.includingTags([SpecTag.nativeOnly, Tag.borrowed]) }
+    try await spec { group.includingTags([Tag.borrowed]) }
+    #expect(state.withLock { $0.made } == 3)
+    #expect(state.withLock { $0.cleaned.sorted() } == [1, 2, 3])
+    #expect(state.withLock { $0.bodies.sorted() } == ["imported", "imported", "native"])
+  }
+
   @Test func importedIdentitiesMatchNativeDeclarationsAndPreserveNamespaces() {
     #expect(SpecTag(Tag.sharedIdentity) == SpecTag.sharedIdentity)
     #expect(SpecTag(Tag.TagCompatibility.sharedIdentity) == SpecTag.TagCompatibility.sharedIdentity)

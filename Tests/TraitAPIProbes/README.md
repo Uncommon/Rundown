@@ -86,6 +86,8 @@ It also checks execution through `any ScopeTrait` and rejection of a parent-only
 
 `TagTraitTests.swift` checks imported tag identity, namespace/escaped names, original list order and duplicates, native/imported shorthand and filters, empty calls, mixed-list deduplication, reusable mixed arrays, and unchanged host tags. The external public client typechecks original `Testing.Tag.List` values through the metadata protocol, mixed inner tag lists and filters, and public identity conversion. The core-only client exercises `SpecTagConvertible` arrays without importing Testing.
 
+The final integration checks add concurrent async tree reuse with fresh fixtures and XCTest activity execution with imported tags, actor-confined values, and an unmatched async condition. The downstream platform fixture exercises native/imported/mixed filtering through scopes and fixtures in all four execution flavors. The discovery fixture checks filtered case generation, shared root ownership, and unchanged host tags.
+
 ## Compile-time compatibility
 
 Concrete Testing conditions reuse the public `evaluate()` witness without a wrapper, while remaining async-only. Custom conditions can conform to both frameworks, and `traitMetadata` avoids a conflicting second `comments` requirement. Neither the capability protocols nor the runner cache evaluation results.
@@ -115,6 +117,20 @@ Reviewed December 2 against release-tagged source, rather than assuming that eve
 The source-path branch assumes the Testing module bundled with the supported toolchain; arbitrary combinations of a newer compiler and an independently substituted older Testing module are not validated. Source inspection establishes the API design route, not a Swift 6.2 compile pass. Additional bug/attachment policies still need their own availability checks when those features are implemented.
 
 ## Validation evidence and limits
+
+Final local T5 checkpoint (December 16): usage guides now cover tag reuse, mixed filters, conversion, and host-tag limits. Expanded integration coverage passed on Xcode 27.2 / Swift 6.4.2 / SwiftSyntax 604.0.0:
+
+| Check | Result |
+| --- | --- |
+| Package tests | 275 XCTest cases and 103 Swift Testing tests passed, with 25 expected known issues |
+| API probes | Fresh-source and cached-module modes passed all sixteen expected diagnostics, public clients, and the core-only dependency check |
+| Invalid sequences | All 42 diagnostic locations/messages matched in a separate build; the subprocess wrapper was excluded from the package run |
+| Downstream macOS adapters | Two XCTest cases and three Swift Testing tests passed, including tag-filtered fixtures and scope bindings |
+| Downstream discovery | One function with two cases passed; the unmatched branch generated no case or predicate execution, and inner tags did not appear on the host |
+| Platform builds | iOS Simulator, tvOS Simulator, watchOS Simulator, and Mac Catalyst passed `build-for-testing` with the installed 27.2 SDKs; tests were not executed on those platforms |
+| Documentation/static checks | All eleven guide snippets typechecked with warnings as errors; local links/fences, probe syntax, and diff whitespace passed |
+
+T5's implementation tasks are complete locally. Fresh Swift 6.2/6.3, alternate SwiftSyntax, and Xcode 26 platform CI results remain pending. IDE discovery/filtering was not reverified.
 
 Mixed tag values checkpoint (December 16): added the core `SpecTagConvertible` protocol, native and optional Testing conformances, and mixed `.tags(...)`/array filter overloads. Mixed values normalize to native identities; concrete overloads retain homogeneous shorthand and original Testing lists. Two new runtime tests cover deduplication, group tags, required lifecycle hooks, reusable arrays, and empty arrays. Local Swift 6.4.2 / SwiftSyntax 604.0.0 checks passed 274 XCTest cases and 102 Swift Testing tests with 25 expected known issues, both production probe modes with all sixteen expected diagnostics and the core-only dependency scan, and all 42 separately built invalid-sequence diagnostics. Its subprocess wrapper was excluded; minimum-toolchain CI and platform builds were not rerun.
 

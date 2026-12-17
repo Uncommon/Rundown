@@ -5,6 +5,19 @@ import XCTest
 
 private struct ExampleFailure: Error {}
 
+private extension Tag {
+  @Tag static var activityTag: Self
+}
+
+private extension SpecTag {
+  @SpecTag static var unselectedActivity: Self
+}
+
+@MainActor
+private final class ActivityTagValue {
+  var used = false
+}
+
 struct SwiftTestingWithXCTestImported: Rundown.Suite {
   @Test func namedSyncSpecRecordsTheFullPath() throws {
     try withKnownIssue {
@@ -38,6 +51,40 @@ struct SwiftTestingWithXCTestImported: Rundown.Suite {
 
 @MainActor
 final class XCTestWithSwiftTestingImported: Rundown.TestCase {
+  func testImportedTagsFilterBeforePreflightAndKeepTheEnteredLifecycle() throws {
+    var events: [String] = []
+    let fixture = MainActorFixture {
+      MainActor.assertIsolated()
+      events.append("make")
+      return ActivityTagValue()
+    } cleanup: { value in
+      XCTAssertTrue(value.used)
+      events.append("cleanup")
+    }
+    let group: ExampleGroup<SyncMainCall> = describe("tagged activity") {
+      aroundEach("required", .tags(.unselectedActivity)) { run in
+        events.append("enter")
+        try run()
+        events.append("exit")
+      }
+      beforeEach { events.append("before") }
+      it("uses the selected fixture", .tags(Tag.activityTag), using: fixture) { value in
+        MainActor.assertIsolated()
+        value.used = true
+        events.append("body")
+      }
+      it("remains unselected", .tags(.unselectedActivity), .enabled {
+        await Task.yield()
+        XCTFail("Evaluated an unmatched condition")
+        return true
+      }) { XCTFail("Unmatched example ran") }
+      afterEach { events.append("after") }
+    }
+
+    try group.includingTags([Tag.activityTag]).runActivity(under: self)
+    XCTAssertEqual(events, ["enter", "before", "make", "body", "cleanup", "after", "exit"])
+  }
+
   func testSpecReportsToXCTest() throws {
     let options = XCTExpectedFailure.Options()
     options.issueMatcher = { issue in

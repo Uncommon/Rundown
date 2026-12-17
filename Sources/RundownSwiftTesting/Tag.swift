@@ -13,7 +13,8 @@ extension Testing.Tag.List: Rundown.MetadataTrait {
 
 public extension Rundown.SpecTag {
   /// Converts a Swift Testing tag, preserving its declared member path.
-  /// Tags with the same path compare equal across both frameworks.
+  /// The result compares equal to a native `SpecTag` declared with the same
+  /// name and namespace.
   init(_ tag: Testing.Tag) {
     // The coding key is the serialized identity, with a leading period for a
     // static member. Keep nested namespaces and avoid parsing display text.

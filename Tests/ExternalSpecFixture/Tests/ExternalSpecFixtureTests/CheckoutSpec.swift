@@ -2,6 +2,15 @@ import os
 import RundownSwiftTesting
 import Testing
 
+private extension SpecTag {
+  @SpecTag static var savedCard: Self
+  @SpecTag static var unselected: Self
+}
+
+private extension Tag {
+  @Tag static var guest: Self
+}
+
 private enum CheckoutContext {
   @TaskLocal static var active = false
 }
@@ -34,9 +43,10 @@ struct CheckoutSpec {
         #expect(CheckoutContext.active)
         setupCount.withLock { $0 += 1 }
       }
-      context("Saved card") {
+      context("Saved card", .tags(.savedCard)) {
         it("Authorizes payment") {
           #expect(Test.Case.current?.isParameterized == true)
+          #expect(Test.current?.tags.contains(.guest) == false)
           #expect(CheckoutContext.active)
           #expect(ExampleRunner.current?.path == ["CheckoutSpec", "Saved card", "Authorizes payment"])
         }
@@ -45,9 +55,17 @@ struct CheckoutSpec {
           #expect(setupCount.withLock { $0 } == 1)
         }
       }
-      it("Checks out as a guest") {
+      it("Checks out as a guest", .tags(.guest)) {
+        #expect(Test.current?.tags.contains(.guest) == false)
         #expect(CheckoutContext.active)
         #expect(setupCount.withLock { $0 } == 1)
+      }
+      context("unselected", .tags(.unselected), .enabled {
+        Issue.record("Evaluated an unmatched condition")
+        return true
+      }) {
+        beforeAll { Issue.record("Entered unmatched setup") }
+        it("remains unselected") { Issue.record("Unmatched example ran") }
       }
       afterAll {
         #expect(Test.Case.current == nil)
@@ -55,6 +73,6 @@ struct CheckoutSpec {
         #expect(scopeCount.withLock { $0 } == 1)
         #expect(setupCount.withLock { $0 } == 1)
       }
-    }
+    }.includingTags([SpecTag.savedCard, Tag.guest])
   }
 }
