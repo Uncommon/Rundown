@@ -3,7 +3,7 @@ public struct SpecTag: Hashable, Sendable {
   /// The declared member's name, including any namespace nested inside `SpecTag`.
   public let name: String
 
-  private init(name: String) {
+  package init(name: String) {
     self.name = name
   }
 

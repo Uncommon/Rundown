@@ -50,12 +50,15 @@ struct PublicSharedScope: Rundown.AsyncScopeTrait, Testing.TestTrait, Testing.Su
 @Test(.tags(.externalHost), PublicSharedScope())
 func sharesScopeHelperWithNativeRundownTraits() async throws {
   let scope: any Rundown.ScopeTrait = PublicSharedScope()
-  let group: ExampleGroup<AsyncCall> = describe("external scope", scope) {
+  let imported: Testing.Tag.List = .tags(.externalHost, .externalHost)
+  let metadata: any Rundown.MetadataTrait = imported
+  let _: SpecTag = .init(Tag.externalHost)
+  let group: ExampleGroup<AsyncCall> = describe("external scope", scope, metadata) {
     aroundEach { run in try await PublicScopeContext.withBinding(performing: run) }
-    it("uses the common binding", .tags(.externalScope)) { #expect(PublicScopeContext.active) }
+    it("uses the common binding", .tags(.externalScope), .tags(.externalHost)) { #expect(PublicScopeContext.active) }
   }
 
-  try await group.includingTags([.externalScope]).run()
+  try await group.includingTags([Tag.externalHost]).run()
 }
 
 func publicConditionValues() async throws {
