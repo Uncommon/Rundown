@@ -118,6 +118,8 @@ The source-path branch assumes the Testing module bundled with the supported too
 
 ## Validation evidence and limits
 
+Swift 6.2/6.3 diagnostic follow-up: CI reached `UndeclaredTags.swift` after package tests and positive production clients, then rejected the expected diagnostic count. Those compilers recovered from `.tags(.fats)` by considering the instance `tags` property and emitted three cascading errors. The typo check now uses a concrete `SpecTag` context directly, keeping the intended missing-member check separate from factory overload recovery. Other patterns match the supplied older-compiler messages. Both probe modes passed locally on Swift 6.4.2 with all sixteen expected diagnostics. Production APIs and feature availability are unchanged; the Swift 6.2/6.3 rerun and remaining CI steps are pending.
+
 Final local T5 checkpoint (December 16): usage guides now cover tag reuse, mixed filters, conversion, and host-tag limits. Expanded integration coverage passed on Xcode 27.2 / Swift 6.4.2 / SwiftSyntax 604.0.0:
 
 | Check | Result |
