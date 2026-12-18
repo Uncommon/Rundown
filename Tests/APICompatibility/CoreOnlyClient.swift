@@ -1,4 +1,4 @@
-// An external client of Rundown alone, with no integration or fixture imports.
+// A separate client importing only Rundown's public core API.
 import Rundown
 
 extension SpecTag {
