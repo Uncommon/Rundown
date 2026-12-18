@@ -96,8 +96,10 @@ package struct ExampleNode: Sendable {
     hooks[kind] ?? []
   }
 
-  /// Whether the node is selected to run. Selection is resolved when the tree
-  /// is built, keeping excluded and unselected nodes to preserve its structure.
+  /// Whether the node remains eligible for this run. Focus, exclusion, and tag
+  /// filters are resolved when the tree is built. Execution resolves conditions
+  /// on a copy before entering any group lifecycle, retaining omitted nodes
+  /// to preserve the tree's structure.
   ///
   /// - A node with the `.excluded` trait is not selected.
   /// - If any child of a group has focus outside an excluded subtree, then
@@ -105,15 +107,16 @@ package struct ExampleNode: Sendable {
   /// - Otherwise every non-excluded child is selected.
   ///
   /// Every descendant and hook of an unselected group is also unselected.
-  /// The root is selected unless it has the `.excluded` trait.
+  /// At execution, false group/example conditions omit their targets and
+  /// groups with no remaining examples are also deselected.
   private(set) var isSelected: Bool = true
 
-  /// Immediate children selected by focus and exclusion rules, in declaration order.
+  /// Immediate children remaining in the current selection, in declaration order.
   var selectedChildren: [ExampleNode] {
     children.filter(\.isSelected)
   }
 
-  /// Hooks of the given kind remaining after focus and exclusion, in declaration order.
+  /// Structurally selected hooks of the given kind, in declaration order.
   func selectedHooks(_ kind: HookKind) -> [ExampleNode] {
     hooks(kind).filter(\.isSelected)
   }
@@ -153,6 +156,47 @@ package struct ExampleNode: Sendable {
     node.children = children.map { $0.deselectingSubtree() }
     node.hooks = hooks.mapValues { $0.map { $0.deselectingSubtree() } }
     return node
+  }
+
+  /// Resolves descendant conditions and omits groups with no remaining examples.
+  /// This node's own condition has already passed. Conditions are checked before
+  /// hooks, fixtures, or scopes enter; hook conditions remain local to each
+  /// invocation.
+  ///
+  /// - Returns: `node` is the tree selected for this run. `error` is the first
+  ///   error to propagate after independent selected branches execute, or nil
+  ///   if selection had no failure requiring propagation.
+  @DeAsyncRD
+  func resolvingChildConditions(_ reporter: any Reporter) async -> (node: Self, error: (any Error)?) {
+    var node = self
+    var firstError: (any Error)?
+
+    for index in children.indices where children[index].isSelected {
+      let child = children[index]
+
+      do {
+        guard try await child.checkChildConditions(reporter)
+        else {
+          node.children[index] = child.deselectingSubtree()
+          continue
+        }
+        if child.isGroup {
+          var selection = (node: child, error: (any Error)?.none)
+
+          await child.withPath { selection = await child.resolvingChildConditions(reporter) }
+          node.children[index] = selection.node
+          firstError = firstError ?? selection.error
+        }
+      }
+      catch {
+        node.children[index] = child.deselectingSubtree()
+        firstError = firstError ?? error
+      }
+    }
+    if node.selectedChildren.isEmpty {
+      node = node.deselectingSubtree()
+    }
+    return (node, firstError)
   }
 
   /// Whether a selected group in this subtree requests tag filtering.
@@ -249,7 +293,17 @@ extension ExampleNode {
     children.enumerated().filter { $0.element.isSelected }
   }
 
-  package func retainingOnly(_ child: Self) -> Self {
+  /// Retains the selected branch at its original discovery indices, or returns
+  /// nil if condition selection omitted that branch. An empty path retains
+  /// this node and its selected descendants.
+  package func retainingPath(_ indices: ArraySlice<Int>) -> Self? {
+    guard isSelected
+    else { return nil }
+    guard let index = indices.first
+    else { return self }
+    guard children.indices.contains(index),
+          let child = children[index].retainingPath(indices.dropFirst())
+    else { return nil }
     var node = self
     node.children = [child]
     return node

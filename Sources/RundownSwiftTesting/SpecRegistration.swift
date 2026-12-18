@@ -64,7 +64,7 @@ public enum _SpecRegistration {
                                let root = S().spec.named(String(describing: spec)).node
                                // Diagnose the full tree once, before case selection removes branches.
                                root.warnAboutExcludedFocus()
-                               let cases = DiscoveryCase.makeCases(in: root.withoutDiscoveryRootLifecycle,
+                               let cases = DiscoveryCase.makeCases(in: root,
                                                                    unit: unit, path: [root.description], indices: [])
                                scope.root.withLock { $0 = cases.isEmpty ? nil : root }
                                return cases
@@ -72,8 +72,15 @@ public enum _SpecRegistration {
                              sourceBounds: bounds(at: sourceLocation),
                              parameters: [(firstName: "unit", secondName: nil, type: DiscoveryCase.self)]) { discoveryCase in
         try await withRundownAssertionPaths {
-          try await discoveryCase.root.run(with: SwiftTestingReporter(allowsConcurrency: true),
-                                           warnsAboutExcludedFocus: false)
+          guard let selection = DiscoveryRootScope.selection
+          else {
+            Issue.record("Rundown did not prepare selection for this discovered case")
+            return
+          }
+          guard let root = discoveryCase.selecting(from: selection)
+          else { return }
+          try await root.run(with: SwiftTestingReporter(allowsConcurrency: true),
+                             warnsAboutExcludedFocus: false, conditionsResolved: true)
         }
       }
     }, into: outValue, asTypeAt: type)
@@ -92,6 +99,7 @@ public enum _SpecRegistration {
 }
 
 private final class DiscoveryRootScope: TestTrait, TestScoping {
+  @TaskLocal static var selection: ExampleNode?
   let root = OSAllocatedUnfairLock<ExampleNode?>(initialState: nil)
   private let unit: SpecDiscoveryUnit
 
@@ -114,13 +122,15 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
     }
     try await withRundownAssertionPaths {
       let reporter = SwiftTestingReporter(allowsConcurrency: true, cancelsTaskOnSkip: true)
-      try await root.runDiscoveryRootHooks(with: reporter) {
-        // Serialize top-level cases unless their root group is concurrent.
-        if unit == .topLevel && !root.isConcurrent {
-          try await ParallelizationTrait.serialized.provideScope(for: test, testCase: testCase, performing: function)
-        }
-        else {
-          try await function()
+      try await root.runDiscoveryRootHooks(with: reporter) { selected in
+        try await Self.$selection.withValue(selected) {
+          // Serialize top-level cases unless their root group is concurrent.
+          if unit == .topLevel && !root.isConcurrent {
+            try await ParallelizationTrait.serialized.provideScope(for: test, testCase: testCase, performing: function)
+          }
+          else {
+            try await function()
+          }
         }
       }
     }
@@ -130,7 +140,13 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
 struct DiscoveryCase: CustomTestArgumentEncodable, CustomTestStringConvertible {
   let path: [String]
   let indices: [Int]
-  let root: ExampleNode
+
+  /// Applies execution-time selection to this discovered case. Nil means the
+  /// case was omitted; retained cases leave root lifecycle ownership with the
+  /// enclosing function.
+  func selecting(from selection: ExampleNode) -> ExampleNode? {
+    selection.retainingPath(indices[...])?.withoutDiscoveryRootLifecycle
+  }
 
   var testDescription: String {
     let position = indices.map(String.init).joined(separator: ".")
@@ -141,20 +157,18 @@ struct DiscoveryCase: CustomTestArgumentEncodable, CustomTestStringConvertible {
     try indices.encode(to: encoder)
   }
 
-  /// Builds cases for selected immediate children, or individual examples in
-  /// leaf mode. Each case contains a copy of `node` retaining only the branch
-  /// for that case. Planning does not evaluate conditions or run hooks.
+  /// Records paths and structural indices for selected immediate children, or
+  /// individual examples in leaf mode. Planning does not evaluate conditions,
+  /// run hooks, or copy execution trees.
   static func makeCases(in node: ExampleNode, unit: SpecDiscoveryUnit,
                         path: [String], indices: [Int]) -> [Self] {
     node.indexedSelectedChildren.flatMap { index, child in
       let childPath = path + [child.description]
       let childIndices = indices + [index]
       if unit == .leaves, child.isGroup {
-        return makeCases(in: child, unit: unit, path: childPath, indices: childIndices).map { leaf in
-          Self(path: leaf.path, indices: leaf.indices, root: node.retainingOnly(leaf.root))
-        }
+        return makeCases(in: child, unit: unit, path: childPath, indices: childIndices)
       }
-      return [Self(path: childPath, indices: childIndices, root: node.retainingOnly(child))]
+      return [Self(path: childPath, indices: childIndices)]
     }
   }
 }

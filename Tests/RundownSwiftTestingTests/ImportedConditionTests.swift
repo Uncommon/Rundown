@@ -96,10 +96,7 @@ struct ImportedConditionTests {
 
     switch target {
       case .root: expected = []
-      case .group: expected = ["root setup", "peer enter", "sibling", "peer exit", "root cleanup"]
-      case .example:
-        expected = ["root setup", "peer enter", "nested setup", "nested cleanup", "peer exit",
-                    "peer enter", "sibling", "peer exit", "root cleanup"]
+      case .group, .example: expected = ["root setup", "peer enter", "sibling", "peer exit", "root cleanup"]
       case .cleanup: preconditionFailure("Not a gate target")
     }
 

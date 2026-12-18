@@ -1,4 +1,4 @@
-/// The result of evaluating a selected element's conditions.
+/// The result of checking an element's condition traits.
 enum ConditionResult: Sendable {
   case enabled
   /// Metadata for the first condition that returned false.
@@ -9,8 +9,7 @@ enum ConditionResult: Sendable {
 
 extension ExampleNode {
   /// Condition traits attached directly to this node, in declaration order,
-  /// including duplicates. Empty when focus or exclusion rules leave the node
-  /// unselected.
+  /// including duplicates. Empty when selection leaves the node omitted.
   var conditions: [any AsyncConditionTrait] {
     guard isSelected
     else { return [] }
@@ -32,7 +31,7 @@ extension ExampleNode {
     return .enabled
   }
 
-  /// Finds the first node with an async-only condition in the selected subtree.
+  /// Finds the first node with an async-only condition in the structurally selected subtree.
   /// Searches this node, its hooks, and its descendants without evaluating predicates.
   /// Ignores hooks of groups with no selected children.
   ///

@@ -100,7 +100,7 @@ Tags on a group also apply to its descendant examples. Call `.includingTags([.fa
 
 Use `.enabled(if:)`, `.disabled(if:)`, or unconditional `.disabled("reason")`. Closure forms such as `.enabled { ... }` also accept async predicates.
 
-A false group condition omits its subtree; a false example condition omits that example before its hooks and fixture run. Multiple conditions are checked in declaration order until one returns false or throws. A thrown predicate is a failure. False conditions are logged without skipping the host test.
+Group and example conditions are decided before any hooks, fixtures, or scopes enter. A false condition omits its element; groups with no remaining examples also omit their lifecycles. Focus and tag filtering apply first, so a a focused element still suppresses its siblings even if it has a false condition. Multiple conditions short-circuit in declaration order. A thrown predicate is a failure; false conditions are logged without skipping the host test.
 
 Disabling a hook omits only that hook. Setup and cleanup conditions are independent; use an around hook, as above, when one condition should control both. A disabled around hook still runs the inner lifecycle.
 

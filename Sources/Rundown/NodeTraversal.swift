@@ -31,8 +31,11 @@ extension ExampleNode {
   /// Runs a group as the root of a run, in its own scope, with a runner of its
   /// own and a fresh path. Errors that the reporter propagates are thrown after
   /// everything has run.
+  /// `conditionsResolved` lets generated discovery cases reuse the selection
+  /// prepared by their enclosing function without evaluating conditions again.
   @DeAsyncRD
-  package func run(with reporter: any Reporter, warnsAboutExcludedFocus: Bool = true) async throws {
+  package func run(with reporter: any Reporter, warnsAboutExcludedFocus: Bool = true,
+                   conditionsResolved: Bool = false) async throws {
     if warnsAboutExcludedFocus { warnAboutExcludedFocus() }
     guard isSelected
     else { return }
@@ -40,15 +43,44 @@ extension ExampleNode {
     try await runInRootScope(reporter) {
       guard try await validateComposition(reporter)
       else { return }
-      guard !reporter.shouldStop,
-            try handleConditionResult(await evaluateConditions(), reporter)
-      else { return }
-      guard !reporter.shouldStop
-      else { return }
-      if case .failed(let error?) = try await withTraitScopes(reporter, { try await traverse(reporter) }) {
-        throw error
+      if conditionsResolved {
+        try await runSelected(with: reporter)
+      }
+      else {
+        try await withRunSelection(reporter) { selected in try await selected.runSelected(with: reporter) }
       }
     }
+  }
+
+  /// Runs the already selected tree inside its root's trait scopes.
+  @DeAsyncRD
+  private func runSelected(with reporter: any Reporter) async throws {
+    guard !reporter.shouldStop
+    else { return }
+    if case .failed(let error?) = try await withTraitScopes(reporter, { try await traverse(reporter) }) {
+      throw error
+    }
+  }
+
+  /// Resolves example/group conditions before entering the selected lifecycle.
+  /// Reports predicate failures immediately, then propagates the first unhandled
+  /// error after independent selected branches and their cleanup finish.
+  @DeAsyncRD
+  private func withRunSelection(_ reporter: any Reporter,
+                                _ body: (Self) async throws -> Void) async throws {
+    guard !reporter.shouldStop,
+          try handleConditionResult(await evaluateConditions(), reporter)
+    else { return }
+    guard !reporter.shouldStop
+    else { return }
+    let selection = await resolvingChildConditions(reporter)
+    var firstError = selection.error
+
+    if selection.node.isSelected && !reporter.shouldStop {
+      do { try await body(selection.node) }
+      catch { firstError = firstError ?? error }
+    }
+    if let firstError { throw firstError }
   }
 
   package func warnAboutExcludedFocus() {
@@ -80,7 +112,7 @@ extension ExampleNode {
   /// Runs `body` with this node on the path, so that code inside it can find
   /// out where it is through `ExampleRunner.current`.
   @DeAsyncRD
-  fileprivate func withPath(_ body: () async -> Void) async {
+  func withPath(_ body: () async -> Void) async {
     await ExampleRunner.$elementStack.withValue(ExampleRunner.elementStack + [self]) {
       await body()
     }
@@ -116,8 +148,6 @@ extension ExampleNode {
     let hooks = inherited.including(self)
     try await withGroupHooks(reporter) {
       let error = await forEachChild(selected, concurrently: concurrent) { child in
-        guard try await child.checkChildConditions(reporter)
-        else { return }
         guard !reporter.shouldStop
         else { return }
         let outcome = try await child.withTraitScopes(reporter, path: ExampleRunner.elementStack + [child]) {
@@ -136,7 +166,7 @@ extension ExampleNode {
   /// a condition disables or fails; throws failures the reporter propagates.
   /// Only a failed condition opens a reporting scope for the node.
   @DeAsyncRD
-  fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
+  func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
     guard !conditions.isEmpty
@@ -505,30 +535,30 @@ extension ExampleNode {
 
 #if canImport(Darwin) && compiler(>=6.4)
 extension ExampleNode {
-  /// Checks root conditions before running the shared `beforeAll`/`afterAll`
-  /// lifecycle around `cases`. Calls `cases` only if the root is enabled and
-  /// setup succeeds. Root trait scopes wrap this shared lifecycle; generated
-  /// case copies omit those scopes, conditions, and hooks.
-  package func runDiscoveryRootHooks(with reporter: any Reporter, _ cases: @Sendable () async throws -> Void) async throws {
+  /// Resolves example/group conditions before the shared root lifecycle.
+  /// Calls `cases` with the selected tree only if examples remain and setup
+  /// succeeds. Generated cases reuse that selection and omit root conditions,
+  /// trait scopes, and group setup/cleanup, which this function owns.
+  package func runDiscoveryRootHooks(with reporter: any Reporter,
+                                     _ cases: @Sendable (ExampleNode) async throws -> Void) async throws {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
     try await runInRootScope(reporter) {
       guard try await validateComposition(reporter)
       else { return }
-      guard !reporter.shouldStop,
-            try handleConditionResult(await evaluateConditions(), reporter)
-      else { return }
-      guard !reporter.shouldStop
-      else { return }
-      let outcome = try await withTraitScopes(reporter) {
-        try await withGroupHooks(reporter) {
-          // Each generated case enters its own traversal and path.
-          try await ExampleRunner.$current.withValue(nil) {
-            try await ExampleRunner.$elementStack.withValue([]) { try await cases() }
+      try await withRunSelection(reporter) { selected in
+        let outcome = try await selected.withTraitScopes(reporter) {
+          try await selected.withGroupHooks(reporter) {
+            // Each generated case enters its own traversal and path.
+            try await ExampleRunner.$current.withValue(nil) {
+              try await ExampleRunner.$elementStack.withValue([]) { try await cases(selected) }
+            }
           }
         }
+        if case .failed(let error?) = outcome {
+          throw error
+        }
       }
-      if case .failed(let error?) = outcome { throw error }
     }
   }
 }

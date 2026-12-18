@@ -91,6 +91,6 @@ struct CheckoutSpec {
 }
 ```
 
-Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so disabled elements can still appear as cases.
+Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so omitted elements can still appear as cases. Group/example conditions finish selection before shared setup, in the host function context (`Test.Case.current == nil`). This preparation can evaluate predicates for cases the host later filters out. Hook conditions are checked when invoked.
 
 These `@Spec` tests run with the whole target, but currently do not appear in Xcode's test navigator.
