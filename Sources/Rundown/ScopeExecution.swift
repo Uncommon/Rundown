@@ -4,6 +4,8 @@ import os
 /// attempts whose errors the caller catches. The lock protects concurrent calls
 /// to the same callback; no user code runs while it is held.
 private struct CallTracker: Sendable {
+  // This lock supports Rundown's deployment targets; Swift's Mutex requires
+  // newer OS versions.
   private let lock = OSAllocatedUnfairLock(initialState: (called: false, repeated: false))
 
   /// Returns true for the first call, and false for every later attempt.

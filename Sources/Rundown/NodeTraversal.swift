@@ -41,6 +41,8 @@ extension ExampleNode {
     else { return }
     await checkCanRun()
     try await runInRootScope(reporter) {
+      // Check execution compatibility before predicates, so false conditions
+      // cannot hide unsupported conditions, scopes, or around hooks.
       guard try await validateComposition(reporter)
       else { return }
       if conditionsResolved {
