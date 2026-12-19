@@ -47,6 +47,7 @@ public struct ExampleGroup<Call: CallType>: TestExample {
     self.afterEachPeerHooks = builtGroup.afterEachPeerHooks
     self.afterAllHooks = builtGroup.afterAllHooks
     self.elements = builtGroup.elements
+    self.tagFilter = builtGroup.tagFilter
   }
 
   init(description: String,

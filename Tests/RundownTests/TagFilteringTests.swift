@@ -41,6 +41,27 @@ final class SpecTagDeclarationTests: XCTestCase {
 }
 
 extension MultiRunTests {
+  func testGroupsReturnedByBuildersRetainTheirTagFilters() async throws {
+    try await useAllRunners { runner, type in
+      for tags: Set<SpecTag> in [[.first], []] {
+        let log = Box([String]())
+
+        func filteredBody() -> ExampleGroup<SyncCall> {
+          describe("helper") {
+            beforeAll { log.note("setup") }
+            it("matches the requested tag", .tags(.first)) { log.note("first") }
+            it("does not match the requested tag", .tags(.second)) { log.note("second") }
+            afterAll { log.note("cleanup") }
+          }.includingTags(tags)
+        }
+        let group: ExampleGroup<SyncCall> = describe("root", builder: filteredBody)
+
+        try await runner(group)
+        XCTAssertEqual(log.wrappedValue, tags.isEmpty ? [] : ["setup", "first", "cleanup"], type)
+      }
+    }
+  }
+
   func testTagFilteringKeepsMatchingLifecyclesAndCombinesGroupTags() async throws {
     try await useAllRunners { runner, type in
       let log = Box([String]())
