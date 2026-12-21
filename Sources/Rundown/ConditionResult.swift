@@ -52,20 +52,22 @@ extension ExampleNode {
 
     for kind in HookKind.allCases {
       for hook in selectedHooks(kind) {
-        if let conflict = hook.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+        if let condition = hook.firstAsyncOnlyCondition(under: ancestors) { return condition }
       }
     }
     for child in selectedChildren {
-      if let conflict = child.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+      if let condition = child.firstAsyncOnlyCondition(under: ancestors) { return condition }
     }
     return nil
   }
 }
 
+/// Overloaded evaluate() used in evaluateConditions() - async version
 private func evaluate(condition: any AsyncConditionTrait) async throws -> Bool {
   try await condition.evaluate()
 }
 
+/// Overloaded evaluate() used in evaluateConditions() - sync version
 private func evaluate(condition: any AsyncConditionTrait) throws -> Bool {
   guard let condition = condition as? any SyncConditionTrait
   else { throw UnexpectedAsyncError() }
