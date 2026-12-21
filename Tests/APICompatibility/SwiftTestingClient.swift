@@ -57,7 +57,7 @@ func sharesScopeHelperWithNativeRundownTraits() async throws {
     it("uses the common binding", .tags(SpecTag.externalScope, Tag.externalHost)) { #expect(ScopeContext.active) }
   }
 
-  try await group.includingTags([SpecTag.externalScope, Tag.externalHost]).run()
+  try await group.withTagFilter([SpecTag.externalScope, Tag.externalHost]).run()
 }
 
 func conditionCapabilities() async throws {

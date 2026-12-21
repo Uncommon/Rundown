@@ -62,8 +62,8 @@ struct TagTraitTests: Rundown.Suite {
       it("remains unselected", .tags(.unused), using: fixture) { _ in Issue.record("Unmatched example ran") }
     }
 
-    try await spec { group.includingTags([SpecTag.nativeOnly, Tag.borrowed]) }
-    try await spec { group.includingTags([Tag.borrowed]) }
+    try await spec { group.withTagFilter([SpecTag.nativeOnly, Tag.borrowed]) }
+    try await spec { group.withTagFilter([Tag.borrowed]) }
     #expect(state.withLock { $0.made } == 3)
     #expect(state.withLock { $0.cleaned.sorted() } == [1, 2, 3])
     #expect(state.withLock { $0.bodies.sorted() } == ["imported", "imported", "native"])
@@ -102,8 +102,8 @@ struct TagTraitTests: Rundown.Suite {
       it("has both kinds", .tags(.borrowed), .tags(.nativeOnly)) { events.withLock { $0.append("both") } }
       it("has no tags") { Issue.record("Unmatched example ran") }
     }
-    let filtered = nativeFilter ? group.includingTags([SpecTag(Tag.borrowed)])
-      : group.includingTags([Tag.borrowed])
+    let filtered = nativeFilter ? group.withTagFilter([SpecTag(Tag.borrowed)])
+      : group.withTagFilter([Tag.borrowed])
 
     try spec { filtered }
     #expect(events.withLock { $0 } == ["setup", "group", "setup", "both"])
@@ -122,8 +122,8 @@ struct TagTraitTests: Rundown.Suite {
 
     #expect(native.tags.isEmpty)
     #expect(imported.tags.isEmpty)
-    try spec { group.includingTags([]) }
-    try spec { group.includingTags(emptyImportedFilter) }
+    try spec { group.withTagFilter([]) }
+    try spec { group.withTagFilter(emptyImportedFilter) }
   }
 
   @Test func filtersCanCombineNativeAndConvertedImportedTags() throws {
@@ -134,7 +134,7 @@ struct TagTraitTests: Rundown.Suite {
       it("does not match", .tags(.unused)) { Issue.record("Unmatched example ran") }
     }
 
-    try spec { group.includingTags([SpecTag.nativeOnly, SpecTag(Tag.borrowed)]) }
+    try spec { group.withTagFilter([SpecTag.nativeOnly, SpecTag(Tag.borrowed)]) }
     #expect(events.withLock { $0 } == ["imported", "native"])
   }
 
@@ -154,7 +154,7 @@ struct TagTraitTests: Rundown.Suite {
     }
 
     #expect(mixed.tags == [SpecTag.sharedIdentity, SpecTag.TagCompatibility.sharedIdentity])
-    try spec { group.includingTags([SpecTag.nativeOnly, Tag.borrowed]) }
+    try spec { group.withTagFilter([SpecTag.nativeOnly, Tag.borrowed]) }
     #expect(events.withLock { $0 } == ["setup", "native", "cleanup", "setup", "group", "cleanup",
                                      "setup", "both", "cleanup"])
   }
@@ -169,9 +169,9 @@ struct TagTraitTests: Rundown.Suite {
       it("matches the imported tag", .tags(.borrowed)) { events.withLock { $0.append("imported") } }
     }
 
-    try spec { group.includingTags(tags) }
-    try spec { group.includingTags(empty) }
-    try spec { group.includingTags(tags) }
+    try spec { group.withTagFilter(tags) }
+    try spec { group.withTagFilter(empty) }
+    try spec { group.withTagFilter(tags) }
     #expect(events.withLock { $0 } == ["setup", "native", "imported", "setup", "native", "imported"])
   }
 }

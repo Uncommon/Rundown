@@ -52,7 +52,7 @@ struct CounterTests: Rundown.Suite {
           #expect(counter.value == 0)
         }
         it("remains unselected", .tags(.unselected), using: counter) { _ in Issue.record("Unmatched example ran") }
-      }.includingTags([Tag.smoke])
+      }.withTagFilter([Tag.smoke])
     }
   }
 
@@ -73,7 +73,7 @@ struct CounterTests: Rundown.Suite {
           #expect(counter.value == 1)
         }
         it("remains unselected", .tags(.unselected)) { Issue.record("Unmatched example ran") }
-      }.includingTags([SpecTag.smoke, Tag.smoke])
+      }.withTagFilter([SpecTag.smoke, Tag.smoke])
     }
   }
 }
@@ -95,7 +95,7 @@ struct MainActorCounterTests: Rundown.MainActorSuite {
           #expect(counter.value == 1)
         }
         it("remains unselected", .tags(.unselected)) { Issue.record("Unmatched example ran") }
-      }.includingTags([Tag.smoke])
+      }.withTagFilter([Tag.smoke])
     }
   }
 }

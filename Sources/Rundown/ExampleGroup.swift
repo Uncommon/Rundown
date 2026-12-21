@@ -97,7 +97,7 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   /// Focus and exclusion still apply, and hooks run only for retained lifecycles.
   /// An empty set selects no examples. Calling this again replaces the filter.
   /// Filters on nested groups must also match.
-  public func includingTags(_ tags: Set<SpecTag>) -> Self {
+  public func withTagFilter(_ tags: Set<SpecTag>) -> Self {
     var group = self
     group.tagFilter = tags
     return group
@@ -107,8 +107,8 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   /// Converts mixed tag types to native identities using the same selection
   /// rules as the set overload. An empty array selects no examples.
   @_disfavoredOverload
-  public func includingTags(_ tags: [any SpecTagConvertible]) -> Self {
-    includingTags(Set(tags.map(\.specTag)))
+  public func withTagFilter(_ tags: [any SpecTagConvertible]) -> Self {
+    withTagFilter(Set(tags.map(\.specTag)))
   }
   
   @DeAsyncRD

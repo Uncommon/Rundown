@@ -81,7 +81,7 @@ final class XCTestWithSwiftTestingImported: Rundown.TestCase {
       afterEach { events.append("after") }
     }
 
-    try group.includingTags([Tag.activityTag]).runActivity(under: self)
+    try group.withTagFilter([Tag.activityTag]).runActivity(under: self)
     XCTAssertEqual(events, ["enter", "before", "make", "body", "cleanup", "after", "exit"])
   }
 

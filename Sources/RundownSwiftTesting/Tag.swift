@@ -42,7 +42,7 @@ public extension ExampleGroup {
   /// Returns a copy selecting examples matching any of the Swift Testing tags.
   /// Uses the same selection rules as filtering with native `SpecTag` values.
   @_disfavoredOverload
-  func includingTags(_ tags: Set<Testing.Tag>) -> Self {
-    includingTags(Set(tags.map(Rundown.SpecTag.init)))
+  func withTagFilter(_ tags: Set<Testing.Tag>) -> Self {
+    withTagFilter(Set(tags.map(Rundown.SpecTag.init)))
   }
 }

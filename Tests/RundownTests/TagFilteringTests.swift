@@ -52,7 +52,7 @@ extension MultiRunTests {
             it("matches the requested tag", .tags(.first)) { log.note("first") }
             it("does not match the requested tag", .tags(.second)) { log.note("second") }
             afterAll { log.note("cleanup") }
-          }.includingTags(tags)
+          }.withTagFilter(tags)
         }
         let group: ExampleGroup<SyncCall> = describe("root", builder: filteredBody)
 
@@ -86,7 +86,7 @@ extension MultiRunTests {
         afterAll { log.note("cleanup") }
       }
 
-      try await runner(group.includingTags([.fast, .service]))
+      try await runner(group.withTagFilter([.fast, .service]))
       XCTAssertEqual(log.wrappedValue, ["setup", "before", "inherited", "after",
                                         "before", "nested", "after", "before", "fixture",
                                         "custom", "fixture cleanup", "after", "cleanup"], type)
@@ -104,7 +104,7 @@ extension MultiRunTests {
           afterAll { XCTFail("Unmatched root cleanup") }
         }
 
-        try await runner(group.includingTags(tags))
+        try await runner(group.withTagFilter(tags))
         XCTAssertTrue(log.wrappedValue.isEmpty, type)
       }
     }
@@ -123,10 +123,10 @@ extension MultiRunTests {
         }
       }
 
-      try await runner(group.includingTags([.fast]))
+      try await runner(group.withTagFilter([.fast]))
       XCTAssertEqual(log.wrappedValue, ["setup", "focused"], type)
       log.wrappedValue = []
-      try await runner(group.includingTags([.missing]))
+      try await runner(group.withTagFilter([.missing]))
       XCTAssertTrue(log.wrappedValue.isEmpty, type)
     }
   }
@@ -138,11 +138,11 @@ extension MultiRunTests {
         it("has the first tag", .tags(.first)) { log.note("first") }
         it("has the second tag", .tags(.second)) { log.note("second") }
       }
-      let first = group.includingTags([.first]).named("renamed")
+      let first = group.withTagFilter([.first]).named("renamed")
 
       try await runner(first)
-      try await runner(first.includingTags([.second]))
-      try await runner(group.includingTags([.all]))
+      try await runner(first.withTagFilter([.second]))
+      try await runner(group.withTagFilter([.all]))
       try await runner(group)
       XCTAssertEqual(log.wrappedValue, ["first", "second", "first", "second", "first", "second"], type)
     }
@@ -156,10 +156,10 @@ extension MultiRunTests {
         it("matches only the inner filter") { XCTFail("Unmatched outer filter") }
       }
       let group: ExampleGroup<SyncCall> = describe("root", .tags(.inherited)) {
-        nested.includingTags([.inherited])
+        nested.withTagFilter([.inherited])
       }
 
-      try await runner(group.includingTags([.fast]))
+      try await runner(group.withTagFilter([.fast]))
       XCTAssertEqual(log.wrappedValue, ["body"], type)
     }
   }
@@ -183,8 +183,8 @@ final class MainActorTagFilteringTests: Rundown.TestCase {
       it("does not match") { XCTFail("Unmatched async example") }
     }
 
-    try synchronous.includingTags([.selected]).runActivity(under: self)
-    try await asynchronous.includingTags([.selected]).run()
+    try synchronous.withTagFilter([.selected]).runActivity(under: self)
+    try await asynchronous.withTagFilter([.selected]).run()
     XCTAssertEqual(values, ["sync", "async"])
   }
 }

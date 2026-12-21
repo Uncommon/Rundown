@@ -71,7 +71,7 @@ func runCoreOnlyGroups() async throws {
   let tags: [any SpecTagConvertible] = [SpecTag.fast]
 
   _ = try await condition.evaluate()
-  try coreOnlySynchronousGroup().includingTags([.fast]).run()
-  try coreOnlySynchronousGroup().includingTags(tags).run()
+  try coreOnlySynchronousGroup().withTagFilter([.fast]).run()
+  try coreOnlySynchronousGroup().withTagFilter(tags).run()
   try await coreOnlyAsynchronousGroup().run()
 }

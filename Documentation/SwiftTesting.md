@@ -54,7 +54,7 @@ Note that Swift Testing's conditions are always `async`, so you must use the `as
 
 Swift Testing tags can also be reused directly alongside [Rundown tags](Elements.md#tags). Mixed calls require type-qualified values: `.tags(SpecTag.fast, Tag.integration)`. In mixed lists, Swift Testing tags are converted to Rundown's `SpecTag` values; lists containing only Swift Testing tags retain their original values.
 
-Filters also accept both kinds, including `.includingTags([SpecTag.fast, Tag.integration])`. Tags with the same declared name and namespace match across frameworks.
+Filters also accept both kinds, including `.withTagFilter([SpecTag.fast, Tag.integration])`. Tags with the same declared name and namespace match across frameworks.
 
 Tags on Rundown elements are not added to the enclosing Swift Testing test, including generated `@Spec` cases. Host tag filters therefore do not see inner Rundown tags.
 

@@ -47,7 +47,7 @@ final class CounterTests: Rundown.TestCase {
           XCTAssertEqual(counter.value, 0)
         }
         it("remains unselected", .tags(.unselected), using: counter) { _ in XCTFail("Unmatched example ran") }
-      }.includingTags([.smoke])
+      }.withTagFilter([.smoke])
     }
   }
 
@@ -68,7 +68,7 @@ final class CounterTests: Rundown.TestCase {
           XCTAssertEqual(counter.value, 1)
         }
         it("remains unselected", .tags(.unselected)) { XCTFail("Unmatched example ran") }
-      }.includingTags([.smoke])
+      }.withTagFilter([.smoke])
     }
   }
 }

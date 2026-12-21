@@ -73,6 +73,6 @@ struct CheckoutSpec {
         #expect(scopeCount.withLock { $0 } == 1)
         #expect(setupCount.withLock { $0 } == 1)
       }
-    }.includingTags([SpecTag.savedCard, Tag.guest])
+    }.withTagFilter([SpecTag.savedCard, Tag.guest])
   }
 }
