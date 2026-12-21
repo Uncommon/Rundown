@@ -154,6 +154,9 @@ extension ExampleNode {
     let scopes = scopeTraits
     let path = (ancestors + [self]).map(\.description)
 
+    // Check scopes even when a selected group has no selected children.
+    // An incompatible scope is a declaration error, so interrupting the run
+    // is intentional even when the group would execute no user code.
     for scope in scopes {
       let compatible: Bool
       if asynchronous {

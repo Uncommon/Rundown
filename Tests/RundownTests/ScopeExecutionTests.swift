@@ -267,6 +267,65 @@ private struct ActorScope: SyncMainScopeTrait, AsyncMainScopeTrait {
 
 @MainActor
 final class MainActorScopeExecutionTests: Rundown.TestCase {
+  func testMainActorConcurrencyIsRejectedBeforeRootOrNestedScopeEntry() async throws {
+    for nested in [false, true] {
+      let log = Box([String]())
+      let condition = SyncCondition.enabled(if: { log.note("predicate"); return true }())
+      let invalid: ExampleGroup<AsyncMainCall> = describe("invalid", .concurrent, condition,
+                                                        RecordingScope("invalid", log: log)) {
+        beforeAll { log.note("invalid setup") }
+        it("requires a valid concurrency configuration") { await Task.yield(); log.note("body") }
+        afterAll { log.note("invalid cleanup") }
+      }
+      let group: ExampleGroup<AsyncMainCall>
+
+      if nested {
+        group = describe("root", condition, RecordingScope("root", log: log)) {
+          beforeAll { log.note("root setup") }
+          invalid
+          it("does not start after preflight fails") { log.note("sibling") }
+          afterAll { log.note("root cleanup") }
+        }
+      }
+      else { group = invalid }
+
+      do {
+        try await group.run()
+        XCTFail("Expected unsupported main-actor concurrency")
+      }
+      catch { XCTAssertTrue(error is ConcurrentDisallowedError) }
+      XCTAssertTrue(log.wrappedValue.isEmpty, "nested: \(nested)")
+    }
+  }
+
+  func testActivityRunnerStillSerializesConcurrentMainActorGroupsWithScopes() throws {
+    let log = Box([String]())
+    let group: ExampleGroup<SyncMainCall> = describe("root", .concurrent, RecordingScope("scope", log: log)) {
+      beforeAll { log.note("setup") }
+      it("runs inside the serialized scope") { log.note("body") }
+      afterAll { log.note("cleanup") }
+    }
+
+    try group.runActivity(under: self)
+    XCTAssertEqual(log.wrappedValue, ["scope>", "setup", "body", "cleanup", "<scope"])
+  }
+
+  func testConcurrencyPreflightIgnoresUnselectedMainActorGroups() async throws {
+    let log = Box([String]())
+    let group: ExampleGroup<AsyncMainCall> = describe("root") {
+      xContext("excluded", .concurrent) {
+        it("remains excluded") { XCTFail("Excluded example") }
+      }
+      context("unfocused", .concurrent) {
+        it("remains unfocused") { XCTFail("Unfocused example") }
+      }
+      fIt("runs the selected example") { await Task.yield(); log.note("body") }
+    }
+
+    try await group.run()
+    XCTAssertEqual(log.wrappedValue, ["body"])
+  }
+
   func testMainActorScopesRetainActorConfinedStateInBothRunModes() async throws {
     let state = ActorScopeState()
     let scope = ActorScope(state: state)

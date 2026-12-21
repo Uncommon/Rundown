@@ -13,6 +13,16 @@ private final class SpecLog {
 
 private struct MainActorSpecFailure: Error {}
 
+private struct MainActorPreflightScope: AsyncMainScopeTrait {
+  let log: SpecLog
+
+  @MainActor
+  func provideScope(for context: TraitContext, performingOnMainActor body: AsyncMainCall.Callback) async throws {
+    log.append("scope entry")
+    try await body()
+  }
+}
+
 struct MainActorSpecTests: Rundown.MainActorSuite {
   @Test func testSyncSpec() throws {
     MainActor.preconditionIsolated()
@@ -111,13 +121,13 @@ struct MainActorSpecTests: Rundown.MainActorSuite {
                             "setup", "worker 2", "teardown"])
   }
 
-  @Test func namedAsyncSpecRejectsMainActorConcurrentGroupsBeforeTheirHooks() async throws {
+  @Test func namedAsyncSpecRejectsMainActorConcurrentGroupsBeforeAnyUserCode() async throws {
     let log = SpecLog()
 
     do {
       try await spec("Main actor fixtures") {
         beforeEachPeer { log.append("root setup") }
-        context("invalid workers", .concurrent) {
+        context("invalid workers", .concurrent, MainActorPreflightScope(log: log)) {
           beforeAll { Issue.record("Set up an invalid concurrent group") }
           it("never starts") {
             await Task.yield()
@@ -131,8 +141,7 @@ struct MainActorSpecTests: Rundown.MainActorSuite {
       }
       Issue.record("Expected ConcurrentDisallowedError from the spec")
     } catch is ConcurrentDisallowedError {
-      #expect(log.entries == ["root setup", "root element teardown", "root setup", "sibling",
-                              "root element teardown", "root teardown"])
+      #expect(log.entries.isEmpty)
     }
   }
 }

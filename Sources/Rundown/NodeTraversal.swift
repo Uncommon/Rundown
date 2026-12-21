@@ -140,13 +140,7 @@ extension ExampleNode {
     guard !selected.isEmpty
     else { return }
 
-    // Rejected up front: a beforeAll that had already run would never get its
-    // matching afterAll.
     let concurrent = isConcurrent && reporter.allowsConcurrency
-    if concurrent && isolation == .mainActor {
-      throw ConcurrentDisallowedError()
-    }
-
     let hooks = inherited.including(self)
     try await withGroupHooks(reporter) {
       let error = await forEachChild(selected, concurrently: concurrent) { child in
@@ -626,13 +620,14 @@ extension ExampleNode {
 }
 
 extension ExampleNode {
-  /// Checks whether selected scopes and around hooks support asynchronous execution.
-  /// Incompatible scopes or synchronous around hooks are reported before setup.
+  /// Checks concurrency, scopes, and around hooks before asynchronous execution.
+  /// Main-actor concurrency throws `ConcurrentDisallowedError`.
   /// Returns false if stopping or a conflict is recorded; throws if the
-  /// reporter requests propagation.
+  /// reporter requests propagation of another conflict.
   fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
+    try validateConcurrency(allowsConcurrency: reporter.allowsConcurrency)
     guard try validateScopes(reporter, asynchronous: true)
     else { return false }
     guard let conflict = firstSynchronousAroundHook()
@@ -646,13 +641,14 @@ extension ExampleNode {
     return false
   }
 
-  /// Checks selected scopes and conditions for synchronous execution, including
-  /// cleanup hooks, without evaluating predicates. Reports incompatible scopes
-  /// or async-only conditions before setup. Returns false if stopping or a
-  /// conflict is recorded; throws if the reporter requests propagation.
+  /// Checks concurrency, scopes, and conditions before synchronous execution,
+  /// including cleanup hooks, without evaluating predicates.
+  /// Main-actor concurrency throws `ConcurrentDisallowedError`. Other conflicts
+  /// return false if recorded or throw if the reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
+    try validateConcurrency(allowsConcurrency: reporter.allowsConcurrency)
     guard try validateScopes(reporter, asynchronous: false)
     else { return false }
     guard let conflict = firstAsyncOnlyCondition()
@@ -668,6 +664,17 @@ extension ExampleNode {
 
     if decision == .propagate { throw error }
     return false
+  }
+
+  /// Rejects main-actor concurrent groups in the structurally selected subtree.
+  /// Reporters that serialize children leave `.concurrent` inactive.
+  private func validateConcurrency(allowsConcurrency: Bool) throws {
+    guard allowsConcurrency, isSelected, isGroup, !selectedChildren.isEmpty
+    else { return }
+    if isConcurrent && isolation == .mainActor { throw ConcurrentDisallowedError() }
+    for child in selectedChildren {
+      try child.validateConcurrency(allowsConcurrency: allowsConcurrency)
+    }
   }
 
   private func validateScopes(_ reporter: any Reporter, asynchronous: Bool) throws -> Bool {
