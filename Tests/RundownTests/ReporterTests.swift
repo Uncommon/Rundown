@@ -11,7 +11,7 @@ final class RecordingReporter: Reporter, @unchecked Sendable {
   private var stack: [String] = []
   let decision: ErrorHandlingDecision
 
-  init(decision: ErrorHandlingDecision = .record) {
+  init(decision: ErrorHandlingDecision = .handled) {
     self.decision = decision
   }
 

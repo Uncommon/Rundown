@@ -59,7 +59,7 @@ struct SwiftTestingReporter: Reporter {
       }
     }
     guard kind == .failure
-    else { return .record }
+    else { return .handled }
 
     var path = ExampleRunner.current?.path ?? []
     // An around hook wraps its child outside its own node scope.
@@ -77,6 +77,6 @@ struct SwiftTestingReporter: Reporter {
     else {
       Issue.record(error, comment)
     }
-    return .record
+    return .handled
   }
 }

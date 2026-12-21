@@ -115,7 +115,7 @@ final class ScopeCompositionTests: Rundown.TestCase {
     for execution in ScopeFlavor.allCases {
       for stage in ScopeFailureStage.allCases {
         for target in ScopeTarget.allCases {
-          for decision in [ErrorHandlingDecision.record, .propagate] {
+          for decision in [ErrorHandlingDecision.handled, .propagate] {
             let trace = OSAllocatedUnfairLock(initialState: [String]())
             let outerLog = Box([String]())
             let reporter = RecordingReporter(decision: decision)
@@ -124,7 +124,7 @@ final class ScopeCompositionTests: Rundown.TestCase {
             do {
               try await runTree(execution, target: target, scope: ScopeStageFailureTrait(stage: stage), trace: trace,
                                 reporter: reporter, disableRoot: false, outer: RecordingScope("outer", log: outerLog))
-              XCTAssertEqual(decision, .record, label)
+              XCTAssertEqual(decision, .handled, label)
             }
             catch let error as ScopeStageFailure {
               XCTAssertEqual(error.stage, stage, label)
@@ -151,14 +151,14 @@ final class ScopeCompositionTests: Rundown.TestCase {
     for execution in ScopeFlavor.allCases {
       for capability in ScopeFlavor.allCases where capability != execution {
         for target in ScopeTarget.allCases {
-          for decision in [ErrorHandlingDecision.record, .propagate] {
+          for decision in [ErrorHandlingDecision.handled, .propagate] {
             let trace = OSAllocatedUnfairLock(initialState: [String]())
             let reporter = RecordingReporter(decision: decision)
             let label = "\(execution), \(capability), \(target), \(decision)"
 
             do {
               try await runTree(execution, target: target, scope: capability.scope, trace: trace, reporter: reporter)
-              XCTAssertEqual(decision, .record, label)
+              XCTAssertEqual(decision, .handled, label)
             }
             catch let error as IncompatibleScopeError {
               XCTAssertEqual(error.path, target.path, label)

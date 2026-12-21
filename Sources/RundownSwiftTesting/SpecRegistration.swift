@@ -122,7 +122,7 @@ private final class DiscoveryRootScope: TestTrait, TestScoping {
     }
     try await withRundownAssertionPaths {
       let reporter = SwiftTestingReporter(allowsConcurrency: true, cancelsTaskOnSkip: true)
-      try await root.runDiscoveryRootHooks(with: reporter) { selected in
+      try await root.withDiscoveryRootLifecycle(with: reporter) { selected in
         try await Self.$selection.withValue(selected) {
           // Serialize top-level cases unless their root group is concurrent.
           if unit == .topLevel && !root.isConcurrent {

@@ -175,7 +175,7 @@ package struct ExampleNode: Sendable {
       let child = children[index]
 
       do {
-        guard try await child.checkChildConditions(reporter)
+        guard try await child.checkConditionsForSelection(reporter)
         else {
           node.children[index] = child.deselectingSubtree()
           continue

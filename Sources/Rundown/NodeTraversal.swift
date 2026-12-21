@@ -39,7 +39,7 @@ extension ExampleNode {
     if warnsAboutExcludedFocus { warnAboutExcludedFocus() }
     guard isSelected
     else { return }
-    await checkCanRun()
+    await checkIsolation()
     try await runInRootScope(reporter) {
       // Check execution compatibility before predicates, so false conditions
       // cannot hide unsupported conditions, scopes, or around hooks.
@@ -157,12 +157,13 @@ extension ExampleNode {
     }
   }
 
-  /// Returns whether this node may run, checking its conditions before the
-  /// parent's peer hooks and wrappers. Returns false if the run is already stopping or
-  /// a condition disables or fails; throws failures the reporter propagates.
-  /// Only a failed condition opens a reporting scope for the node.
+  /// Returns whether this node's conditions permit it to remain selected.
+  /// Evaluates predicates before the parent's peer hooks and wrappers.
+  /// Returns false if the run is stopping or a condition disables or fails;
+  /// throws failures the reporter propagates. Only a failed condition opens
+  /// a reporting scope for this node.
   @DeAsyncRD
-  func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
+  func checkConditionsForSelection(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
     guard !conditions.isEmpty
@@ -196,7 +197,7 @@ extension ExampleNode {
       case .enabled:
         return true
       case .disabled(let metadata):
-        reporter.disabled(metadata, at: self)
+        reporter.reportDisabled(metadata, at: self)
         return false
       case .failed(let error, let sourceLocation):
         if case .failed(let propagated?) = outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
@@ -302,7 +303,7 @@ extension ExampleNode {
     else {
       do {
         try await runAround(hooks.around[...], reporter) {
-          try await self.runExampleHooks(hooks, reporter)
+          try await self.runExampleWithHooks(hooks, reporter)
         }
         return .completed
       }
@@ -321,10 +322,11 @@ extension ExampleNode {
     return outcome
   }
 
-  /// Setup and cleanup for a single example, after all enclosing group
-  /// setup has finished. Cleanup unwinds even when setup fails or skips.
+  /// Runs this example with its inherited setup and cleanup hooks, after all
+  /// enclosing group setup has finished. Cleanup unwinds even when setup fails
+  /// or skips.
   @DeAsyncRD
-  fileprivate func runExampleHooks(_ hooks: InheritedHooks, _ reporter: any Reporter) async throws {
+  fileprivate func runExampleWithHooks(_ hooks: InheritedHooks, _ reporter: any Reporter) async throws {
     var firstError: (any Error)?
     var setUpSucceeded = true
     for hook in hooks.before {
@@ -368,7 +370,7 @@ extension ExampleNode {
           switch await evaluateConditions() {
             case .enabled: break
             case .disabled(let metadata):
-              reporter.disabled(metadata, at: self)
+              reporter.reportDisabled(metadata, at: self)
               // A skipped outcome would abandon setup rather than omit one hook.
               return
             case .failed(let error, let sourceLocation):
@@ -479,7 +481,7 @@ extension ExampleNode {
       switch result {
         case .enabled: break
         case .disabled(let metadata):
-          reporter.disabled(metadata, at: hook)
+          reporter.reportDisabled(metadata, at: hook)
           return try await runAround(hooks.dropFirst(), reporter, inner: inner)
         case .failed(let error, let sourceLocation):
           if case .failed(let propagated?) = hook.outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
@@ -531,12 +533,13 @@ extension ExampleNode {
 
 #if canImport(Darwin) && compiler(>=6.4)
 extension ExampleNode {
-  /// Resolves example/group conditions before the shared root lifecycle.
-  /// Calls `cases` with the selected tree only if examples remain and setup
-  /// succeeds. Generated cases reuse that selection and omit root conditions,
-  /// trait scopes, and group setup/cleanup, which this function owns.
-  package func runDiscoveryRootHooks(with reporter: any Reporter,
-                                     _ cases: @Sendable (ExampleNode) async throws -> Void) async throws {
+  /// Runs `cases` inside the scopes and setup/cleanup of the root group.
+  /// Resolves example/group conditions first, then calls `cases` with the selected
+  /// tree only if examples remain and setup succeeds. Generated cases reuse that
+  /// selection and omit root conditions, trait scopes, and group setup/cleanup,
+  /// which this function owns.
+  package func withDiscoveryRootLifecycle(with reporter: any Reporter,
+                                          _ cases: @Sendable (ExampleNode) async throws -> Void) async throws {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
     try await runInRootScope(reporter) {
@@ -690,15 +693,13 @@ extension ExampleNode {
     return false
   }
 
-  /// Async: any group can run from anywhere, because main-actor bodies are
-  /// awaited.
-  fileprivate func checkCanRun() async {}
+  /// Accepts any caller isolation for asynchronous execution, because
+  /// main-actor bodies are awaited.
+  fileprivate func checkIsolation() async {}
 
-  /// Sync: main-actor bodies are called with `assumeIsolated`, which traps if
-  /// the code isn't on the main actor. This traps first, before anything has
-  /// run and with a message that says why, instead of partway through, when a
-  /// `beforeAll` has run and its `afterAll` never will.
-  fileprivate func checkCanRun() {
+  /// Traps before synchronous setup if this group requires the main actor and
+  /// the caller is not isolated to it. Its bodies later use `assumeIsolated`.
+  fileprivate func checkIsolation() {
     // A sync group can't mix isolations, so the root says what is inside
     if isolation == .mainActor {
       MainActor.preconditionIsolated("a group with main-actor nodes has to be run on the main actor")

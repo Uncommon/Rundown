@@ -210,7 +210,7 @@ final class ScopeExecutionTests: XCTestCase {
   }
 
   func testFailedSetupScopeStopsSetupAndIsReportedOnce() throws {
-    let reporter = RecordingReporter(decision: .record)
+    let reporter = RecordingReporter(decision: .handled)
     let log = Box([String]())
     let group: ExampleGroup<SyncCall> = describe("root", RecordingScope("root", log: log)) {
       beforeEach("failing", FailingScope()) { log.note("unreachable setup") }

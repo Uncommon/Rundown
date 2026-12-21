@@ -225,7 +225,7 @@ struct DiscoveryConditionTests {
     #expect(log.wrappedValue.isEmpty)
     #expect(cases.count == (unit == .topLevel ? 2 : 3))
     #expect(selected.count == 1)
-    try await root.node.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+    try await root.node.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
       for testCase in selected { try await testCase.runSelected(from: selection) }
     }
     let events = log.wrappedValue
@@ -254,7 +254,7 @@ struct DiscoveryConditionTests {
 
     for value in [false, true] {
       enabled.wrappedValue = value
-      try await root.node.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+      try await root.node.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
         for testCase in cases { try await testCase.runSelected(from: selection) }
       }
     }

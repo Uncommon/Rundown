@@ -121,7 +121,7 @@ final class ConditionResultTests: XCTestCase {
   }
 
   func testSelectionFailuresPreserveIncludedSiblingsAndTheirAncestorCleanup() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let log = Box([String]())
       let reporter = RecordingReporter(decision: decision)
       let group: ExampleGroup<SyncCall> = describe("root") {
@@ -134,7 +134,7 @@ final class ConditionResultTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)

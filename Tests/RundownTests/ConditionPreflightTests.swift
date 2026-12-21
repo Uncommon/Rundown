@@ -90,8 +90,8 @@ final class ConditionPreflightTests: XCTestCase {
     XCTAssertTrue(log.wrappedValue.isEmpty)
   }
 
-  func testRecordAndPropagatePoliciesBothAbortTheEntireRunBeforeSetup() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+  func testBothErrorHandlingPoliciesAbortTheEntireRunBeforeSetup() throws {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let reporter = RecordingReporter(decision: decision)
       let log = Box([String]())
       let group: ExampleGroup<SyncCall> = describe("root") {
@@ -102,7 +102,7 @@ final class ConditionPreflightTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)

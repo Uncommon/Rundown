@@ -120,7 +120,7 @@ final class ConditionalHookTests: XCTestCase {
   }
 
   func testHookConditionFailuresFollowEachPhasesFailurePolicy() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       for (phase, name) in hookPhases {
         let log = Box([String]())
         let reporter = RecordingReporter(decision: decision)
@@ -156,7 +156,7 @@ final class ConditionalHookTests: XCTestCase {
 
         do {
           try group.node.run(with: reporter)
-          XCTAssertEqual(decision, .record)
+          XCTAssertEqual(decision, .handled)
         }
         catch {
           XCTAssertEqual(decision, .propagate)
@@ -175,7 +175,7 @@ final class ConditionalHookTests: XCTestCase {
   }
 
   func testDisabledWrapperDoesNotHideInnerErrorsOrDuplicateReporting() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let log = Box([String]())
       let reporter = RecordingReporter(decision: decision)
       let group: ExampleGroup<SyncCall> = describe("root") {
@@ -196,7 +196,7 @@ final class ConditionalHookTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)
@@ -250,7 +250,7 @@ final class ConditionalHookTests: XCTestCase {
 
   func testAsyncHookGateFailuresPreserveCleanupAndSiblingExecution() async throws {
     for around in [false, true] {
-      for decision in [ErrorHandlingDecision.record, .propagate] {
+      for decision in [ErrorHandlingDecision.handled, .propagate] {
         let log = Box([String]())
         let reporter = RecordingReporter(decision: decision)
         let failing = AsyncCondition.enabled { throw TestError(id: 7) }
@@ -268,7 +268,7 @@ final class ConditionalHookTests: XCTestCase {
 
         do {
           try await group.node.run(with: reporter)
-          XCTAssertEqual(decision, .record)
+          XCTAssertEqual(decision, .handled)
         }
         catch {
           XCTAssertEqual(decision, .propagate)

@@ -9,8 +9,8 @@
 ///   to wrap the node's execution because it takes a closure;
 /// - **classification** of an error as a failure or a skip, since `XCTSkip` is
 ///   a framework type that the traversal doesn't know about;
-/// - a **decision** about whether to record the error where it happened,
-///   for example as an `XCTIssue`, or propagate it to the caller.
+/// - a **decision** about whether the host has handled the error or the
+///   traversal should propagate it to the caller.
 ///
 /// A reporter is `Sendable` because concurrent groups call it from several
 /// tasks or threads. Its methods are not isolated. A reporter that needs the
@@ -51,7 +51,7 @@ package protocol Reporter: Sendable {
 
   /// Reports that a condition disabled `node`, using that condition's metadata,
   /// without cancelling or skipping the host test.
-  func disabled(_ metadata: TraitMetadata, at node: ExampleNode)
+  func reportDisabled(_ metadata: TraitMetadata, at node: ExampleNode)
 
   /// Whether groups with the `.concurrent` trait run their children at once.
   /// If not, the trait is ignored and they run one after another. The XCTest
@@ -73,7 +73,7 @@ extension Reporter {
     report(error, kind: kind, at: node, sourceLocation: node.declarationLocation)
   }
 
-  package func disabled(_ metadata: TraitMetadata, at node: ExampleNode) {
+  package func reportDisabled(_ metadata: TraitMetadata, at node: ExampleNode) {
     var path = ExampleRunner.current?.path ?? []
     if path.isEmpty || node.isAroundHook { path.append(node.description) }
 
@@ -100,9 +100,9 @@ package enum ErrorKind: Hashable, Sendable {
 /// The reporter's decision to treat a thrown failure as handled or let the
 /// traversal rethrow it after teardown. The traversal ignores this value for skips.
 package enum ErrorHandlingDecision: Hashable, Sendable {
-  /// The reporter has recorded the error. The traversal carries on and doesn't
-  /// rethrow it.
-  case record
+  /// The reporter has handled the error. The traversal carries on without
+  /// rethrowing it.
+  case handled
   /// The traversal keeps the first of these and rethrows it at the end of the
   /// group, after teardown.
   case propagate

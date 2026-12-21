@@ -198,7 +198,7 @@ struct XCTestReporter: Reporter, @unchecked Sendable {
           test.record(issue)
         }
     }
-    return .record
+    return .handled
   }
 }
 #endif

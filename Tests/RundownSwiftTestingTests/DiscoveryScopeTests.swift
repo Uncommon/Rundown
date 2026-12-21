@@ -290,7 +290,7 @@ struct DiscoveryScopeTests {
     let caseRoot = try #require(first.selecting(from: root))
 
     #expect(caseRoot.scopeTraits.isEmpty && caseRoot.traits.contains { $0 is DiscoveryScopeMarker })
-    try await root.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+    try await root.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
       for testCase in selected { try await testCase.runSelected(from: selection) }
     }
     let log = fixture.events()
@@ -318,7 +318,7 @@ struct DiscoveryScopeTests {
 
     @Sendable func run(_ id: Int) async throws {
       try await DiscoveryScopeInput.$run.withValue(id) {
-        try await root.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+        try await root.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
           try await withThrowingTaskGroup(of: Void.self) { tasks in
             for testCase in cases { tasks.addTask { try await testCase.runSelected(from: selection) } }
             try await tasks.waitForAll()
@@ -351,7 +351,7 @@ struct DiscoveryScopeTests {
     let cases = DiscoveryCase.makeCases(in: root, unit: unit, path: ["root"], indices: [])
 
     try await DiscoveryScopeInput.$enabled.withValue(false) {
-      try await root.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+      try await root.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
         for testCase in cases { try await testCase.runSelected(from: selection) }
       }
     }
@@ -367,7 +367,7 @@ struct DiscoveryScopeTests {
     let cases = DiscoveryCase.makeCases(in: root, unit: .topLevel, path: ["root"], indices: [])
 
     do {
-      try await root.runDiscoveryRootHooks(with: PlainReporter()) { selection in
+      try await root.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
         for testCase in cases { try await testCase.runSelected(from: selection) }
       }
       Issue.record("Expected a root scope failure")
@@ -385,7 +385,7 @@ struct DiscoveryScopeTests {
     let root = fixture.build().node
 
     do {
-      try await root.runDiscoveryRootHooks(with: PlainReporter()) { _ in throw DiscoveryDispatcherFailure() }
+      try await root.withDiscoveryRootLifecycle(with: PlainReporter()) { _ in throw DiscoveryDispatcherFailure() }
       Issue.record("Expected a dispatcher failure")
     }
     catch { #expect(error is DiscoveryDispatcherFailure) }

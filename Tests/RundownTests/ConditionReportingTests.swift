@@ -17,7 +17,7 @@ private final class ConditionReporter: Reporter, @unchecked Sendable {
   private var failureStorage: [(any Error, ErrorKind, ExampleNode, DeclarationLocation?)] = []
   let decision: ErrorHandlingDecision
 
-  init(decision: ErrorHandlingDecision = .record) { self.decision = decision }
+  init(decision: ErrorHandlingDecision = .handled) { self.decision = decision }
 
   var disabling: [(String, [String], TraitMetadata)] { lock.withLock { disabledStorage } }
   var failures: [(any Error, ErrorKind, ExampleNode, DeclarationLocation?)] { lock.withLock { failureStorage } }
@@ -36,7 +36,7 @@ private final class ConditionReporter: Reporter, @unchecked Sendable {
     return decision
   }
 
-  func disabled(_ metadata: TraitMetadata, at node: ExampleNode) {
+  func reportDisabled(_ metadata: TraitMetadata, at node: ExampleNode) {
     var path = ExampleRunner.current?.path ?? []
     if node.isAroundHook { path.append(node.description) }
     lock.withLock { disabledStorage.append((node.name, path, metadata)) }
@@ -97,7 +97,7 @@ final class ConditionReportingTests: XCTestCase {
   }
 
   func testConditionFailuresUseMetadataLocationsAndFallBackToTargetDeclarations() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let reporter = ConditionReporter(decision: decision)
       let log = Box([String]())
       let location = DeclarationLocation(fileID: "Client/Conditions.swift", filePath: "/client/Conditions.swift", line: 91, column: 5)
@@ -122,7 +122,7 @@ final class ConditionReportingTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)

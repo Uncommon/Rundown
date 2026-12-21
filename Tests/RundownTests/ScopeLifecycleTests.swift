@@ -65,7 +65,7 @@ final class ScopeLifecycleTests: XCTestCase {
     let failures: [ScopeLifecycleFailure?] = [nil] + ScopeLifecycleFailure.allCases.map { $0 }
 
     for asynchronous in [false, true] {
-      for decision in [ErrorHandlingDecision.record, .propagate] {
+      for decision in [ErrorHandlingDecision.handled, .propagate] {
         for failure in failures {
           let log = Box([String]())
           let reporter = RecordingReporter(decision: decision)
@@ -79,7 +79,7 @@ final class ScopeLifecycleTests: XCTestCase {
             else {
               try runSynchronousLifecycle(failure: failure, log: log, reporter: reporter)
             }
-            XCTAssertTrue(failure == nil || decision == .record, label)
+            XCTAssertTrue(failure == nil || decision == .handled, label)
           }
           catch let error as ScopeLifecycleFailure {
             XCTAssertEqual(error, failure, label)
