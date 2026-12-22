@@ -30,6 +30,10 @@ final class CartTests: Rundown.TestCase {
 
 Async tests can use `try await spec { ... }`, but do not produce nested activities (`XCTContext` does not support this). The activity runner executes `.concurrent` groups serially.
 
+Custom [scope traits](Elements.md#scopes) use the main-actor scope protocols with this DSL.
+
+Import `RundownSwiftTesting` as well if you need to [reuse Swift Testing tags](SwiftTesting.md#reusing-swift-testing-traits).
+
 ## Failures and skips
 
 Rundown records thrown errors and continues independent work. See [failure handling](Elements.md#failures-and-paths) for shared cleanup and source-location behavior.

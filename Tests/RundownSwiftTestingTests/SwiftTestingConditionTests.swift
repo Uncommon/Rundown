@@ -2,9 +2,9 @@ import os
 import RundownSwiftTesting
 import Testing
 
-private struct ImportedConditionHost: Rundown.Suite {}
+private struct ConditionHost: Rundown.Suite {}
 
-enum ImportedConditionRunner: CaseIterable, Sendable {
+enum ConditionRunner: CaseIterable, Sendable {
   case plain, hosted
 
   var prefix: [String] { self == .hosted ? ["host"] : [] }
@@ -12,19 +12,19 @@ enum ImportedConditionRunner: CaseIterable, Sendable {
   func run(_ group: ExampleGroup<AsyncCall>) async throws {
     switch self {
     case .plain: try await group.run()
-    case .hosted: try await ImportedConditionHost().spec("host") { group }
+    case .hosted: try await ConditionHost().spec("host") { group }
     }
   }
 
   func runSynchronously(_ group: ExampleGroup<SyncCall>) throws {
     switch self {
     case .plain: try group.run()
-    case .hosted: try ImportedConditionHost().spec("host") { group }
+    case .hosted: try ConditionHost().spec("host") { group }
     }
   }
 }
 
-enum ImportedConditionTarget: CaseIterable, Sendable {
+enum ConditionTarget: CaseIterable, Sendable {
   case root, group, example, cleanup
 
   var path: [String] {
@@ -37,34 +37,34 @@ enum ImportedConditionTarget: CaseIterable, Sendable {
   }
 }
 
-private final class ImportedPredicateFailure: Error {}
+private final class PredicateFailure: Error {}
 
-private enum ImportedIssueProbe {
+private enum PredicateIssueProbe {
   @TaskLocal static var issues: OSAllocatedUnfairLock<[Issue]>?
 
   static let capture = IssueHandlingTrait.compactMapIssues { issue in
-    guard let issues, issue.error is ImportedPredicateFailure || issue.error is AsynchronousConditionError
+    guard let issues, issue.error is PredicateFailure || issue.error is AsynchronousConditionError
     else { return issue }
     issues.withLock { $0.append(issue) }
     return nil
   }
 }
 
-private enum ImportedRunContext {
+private enum ConditionRunContext {
   @TaskLocal static var id = -1
 }
 
-private final class ImportedFixture {
+private final class RunFixture {
   let run: Int
   var uses = 0
 
   init(run: Int) { self.run = run }
 }
 
-struct ImportedConditionTests {
-  @Test(arguments: ImportedConditionRunner.allCases, [ImportedConditionTarget.root, .group, .example])
-  func falseGatesPrecedeTargetHooksAndFixtures(_ runner: ImportedConditionRunner,
-                                             _ target: ImportedConditionTarget) async throws {
+struct SwiftTestingConditionTests {
+  @Test(arguments: ConditionRunner.allCases, [ConditionTarget.root, .group, .example])
+  func falseGatesPrecedeTargetHooksAndFixtures(_ runner: ConditionRunner,
+                                             _ target: ConditionTarget) async throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
     let allow = Testing.ConditionTrait.enabled(if: true)
     let deny = Testing.ConditionTrait.enabled { await Task.yield(); return false }
@@ -96,10 +96,7 @@ struct ImportedConditionTests {
 
     switch target {
       case .root: expected = []
-      case .group: expected = ["root setup", "peer enter", "sibling", "peer exit", "root cleanup"]
-      case .example:
-        expected = ["root setup", "peer enter", "nested setup", "nested cleanup", "peer exit",
-                    "peer enter", "sibling", "peer exit", "root cleanup"]
+      case .group, .example: expected = ["root setup", "peer enter", "sibling", "peer exit", "root cleanup"]
       case .cleanup: preconditionFailure("Not a gate target")
     }
 
@@ -112,21 +109,21 @@ struct ImportedConditionTests {
     }
   }
 
-  @Test(ImportedIssueProbe.capture, arguments: ImportedConditionRunner.allCases, ImportedConditionTarget.allCases)
-  func synchronousPreflightRejectsImportedConditionsBeforeAnyUserCode(_ runner: ImportedConditionRunner,
-                                                                    _ target: ImportedConditionTarget) throws {
+  @Test(PredicateIssueProbe.capture, arguments: ConditionRunner.allCases, ConditionTarget.allCases)
+  func synchronousPreflightRejectsSwiftTestingConditionsBeforeAnyUserCode(_ runner: ConditionRunner,
+                                                                          _ target: ConditionTarget) throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
     let unexpected: @Sendable () -> Bool = { Issue.record("Evaluated a predicate during preflight"); return true }
     let conditions = [Testing.ConditionTrait.enabled(if: unexpected()),
                       Testing.ConditionTrait.enabled { await Task.yield(); return unexpected() },
                       Testing.ConditionTrait.disabled("Maintenance")]
-    let native = SyncCondition.enabled(if: { events.withLock { $0.append("native predicate") }; return true }())
+    let rundownCondition = SyncCondition.enabled(if: { events.withLock { $0.append("Rundown predicate") }; return true }())
     let fixture = Fixture { events.withLock { $0.append("fixture") }; return 42 }
 
     for condition in conditions {
       let cleanupCondition: any Rundown.Trait = target == .cleanup ? condition : SyncCondition.enabled(if: true)
-      let group = ExampleGroup<SyncCall>("root", target == .root ? [native, condition] : [native]) {
+      let group = ExampleGroup<SyncCall>("root", target == .root ? [rundownCondition, condition] : [rundownCondition]) {
         beforeAll { events.withLock { $0.append("setup") } }
         it("would run before the incompatible descendant") { events.withLock { $0.append("sibling") } }
         ExampleGroup<SyncCall>("nested", target == .group ? [condition] : []) {
@@ -139,7 +136,7 @@ struct ImportedConditionTests {
       }
 
       issues.withLock { $0 = [] }
-      try ImportedIssueProbe.$issues.withValue(issues) {
+      try PredicateIssueProbe.$issues.withValue(issues) {
         do {
           try runner.runSynchronously(group)
           #expect(runner == .hosted)
@@ -162,13 +159,13 @@ struct ImportedConditionTests {
     }
   }
 
-  @Test(arguments: ImportedConditionRunner.allCases)
-  func convertedSynchronousDeclarationsExecuteImportedConditionsAsynchronously(_ runner: ImportedConditionRunner) async throws {
+  @Test(arguments: ConditionRunner.allCases)
+  func convertedSynchronousDeclarationsExecuteSwiftTestingConditionsAsynchronously(_ runner: ConditionRunner) async throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
     let condition = Testing.ConditionTrait.enabled { await Task.yield(); return true }
     let group: ExampleGroup<SyncCall> = describe("root", condition) {
       beforeAll("gate", condition) { events.withLock { $0.append("setup") } }
-      it("runs with an imported async condition", condition) { events.withLock { $0.append("body") } }
+      it("runs with a Swift Testing condition", condition) { events.withLock { $0.append("body") } }
       afterAll("gate", condition) { events.withLock { $0.append("cleanup") } }
     }
     let converted = try ExampleGroup<AsyncCall>(fromSync: group)
@@ -178,11 +175,11 @@ struct ImportedConditionTests {
     #expect(!Task.isCancelled)
   }
 
-  @Test(ImportedIssueProbe.capture, arguments: ImportedConditionRunner.allCases)
-  func failedHookPredicatesPreserveErrorsLocationsAndEnteredCleanup(_ runner: ImportedConditionRunner) async throws {
+  @Test(PredicateIssueProbe.capture, arguments: ConditionRunner.allCases)
+  func failedHookPredicatesPreserveErrorsLocationsAndEnteredCleanup(_ runner: ConditionRunner) async throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
-    let failure = ImportedPredicateFailure()
+    let failure = PredicateFailure()
     let condition = Testing.ConditionTrait.disabled("Service check failed",
                                                    sourceLocation: .init(fileID: #fileID, filePath: #filePath,
                                                                          line: 41, column: 7)) {
@@ -200,14 +197,14 @@ struct ImportedConditionTests {
       afterAll { events.withLock { $0.append("root cleanup") } }
     }
 
-    await ImportedIssueProbe.$issues.withValue(issues) {
+    await PredicateIssueProbe.$issues.withValue(issues) {
       do {
         try await runner.run(group)
         #expect(runner == .hosted)
       }
       catch {
         #expect(runner == .plain)
-        #expect((error as? ImportedPredicateFailure) === failure)
+        #expect((error as? PredicateFailure) === failure)
       }
     }
     let recorded = issues.withLock { $0 }
@@ -217,7 +214,7 @@ struct ImportedConditionTests {
     if runner == .hosted {
       let issue = try #require(recorded.first)
 
-      #expect((issue.error as? ImportedPredicateFailure) === failure)
+      #expect((issue.error as? PredicateFailure) === failure)
       #expect(issue.comments.map(\.rawValue) == ["host, root, failed branch, before each: gate"])
       #expect(issue.sourceLocation?.fileID == #fileID)
 #if compiler(>=6.3)
@@ -229,25 +226,25 @@ struct ImportedConditionTests {
     #expect(!Task.isCancelled)
   }
 
-  @Test(arguments: ImportedConditionRunner.allCases)
-  func sharedHookConditionsStayWithinRepeatedConcurrentRuns(_ runner: ImportedConditionRunner) async throws {
+  @Test(arguments: ConditionRunner.allCases)
+  func sharedHookConditionsStayWithinRepeatedConcurrentRuns(_ runner: ConditionRunner) async throws {
     let events = OSAllocatedUnfairLock(initialState: [String]())
     let evaluations = OSAllocatedUnfairLock(initialState: Set<Int>())
     let note: @Sendable (Int, String) -> Void = { branch, event in
-      events.withLock { $0.append("\(ImportedRunContext.id):\(branch):\(event)") }
+      events.withLock { $0.append("\(ConditionRunContext.id):\(branch):\(event)") }
     }
     let condition = Testing.ConditionTrait.enabled {
       await Task.yield()
-      evaluations.withLock { _ = $0.insert(ImportedRunContext.id) }
-      return ImportedRunContext.id.isMultiple(of: 2)
+      evaluations.withLock { _ = $0.insert(ConditionRunContext.id) }
+      return ConditionRunContext.id.isMultiple(of: 2)
     }
     let group: ExampleGroup<AsyncCall> = describe("workers", .concurrent) {
       for branch in 0..<4 {
         let fixture = AsyncFixture {
           note(branch, "fixture")
-          return ImportedFixture(run: ImportedRunContext.id)
+          return RunFixture(run: ConditionRunContext.id)
         } cleanup: { value in
-          #expect(value.run == ImportedRunContext.id)
+          #expect(value.run == ConditionRunContext.id)
           #expect(value.uses == 1)
           note(branch, "fixture cleanup")
         }
@@ -261,7 +258,7 @@ struct ImportedConditionTests {
           beforeEach("gate", condition) { note(branch, "before") }
           it("uses a fixture belonging to its run", using: fixture) { value in
             await Task.yield()
-            #expect(value.run == ImportedRunContext.id)
+            #expect(value.run == ConditionRunContext.id)
             #expect(value.uses == 0)
             value.uses += 1
             note(branch, "body")
@@ -278,7 +275,7 @@ struct ImportedConditionTests {
           let id = iteration * 2 + offset
 
           tasks.addTask {
-            try await ImportedRunContext.$id.withValue(id) { try await runner.run(group) }
+            try await ConditionRunContext.$id.withValue(id) { try await runner.run(group) }
           }
         }
         try await tasks.waitForAll()

@@ -1,4 +1,4 @@
-/// The result of evaluating a selected element's conditions.
+/// The result of checking an element's condition traits.
 enum ConditionResult: Sendable {
   case enabled
   /// Metadata for the first condition that returned false.
@@ -9,8 +9,7 @@ enum ConditionResult: Sendable {
 
 extension ExampleNode {
   /// Condition traits attached directly to this node, in declaration order,
-  /// including duplicates. Empty when focus or exclusion rules leave the node
-  /// unselected.
+  /// including duplicates. Empty when selection leaves the node omitted.
   var conditions: [any AsyncConditionTrait] {
     guard isSelected
     else { return [] }
@@ -32,7 +31,7 @@ extension ExampleNode {
     return .enabled
   }
 
-  /// Finds the first node with an async-only condition in the selected subtree.
+  /// Finds the first node with an async-only condition in the structurally selected subtree.
   /// Searches this node, its hooks, and its descendants without evaluating predicates.
   /// Ignores hooks of groups with no selected children.
   ///
@@ -53,20 +52,22 @@ extension ExampleNode {
 
     for kind in HookKind.allCases {
       for hook in selectedHooks(kind) {
-        if let conflict = hook.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+        if let condition = hook.firstAsyncOnlyCondition(under: ancestors) { return condition }
       }
     }
     for child in selectedChildren {
-      if let conflict = child.firstAsyncOnlyCondition(under: ancestors) { return conflict }
+      if let condition = child.firstAsyncOnlyCondition(under: ancestors) { return condition }
     }
     return nil
   }
 }
 
+/// Overloaded evaluate() used in evaluateConditions() - async version
 private func evaluate(condition: any AsyncConditionTrait) async throws -> Bool {
   try await condition.evaluate()
 }
 
+/// Overloaded evaluate() used in evaluateConditions() - sync version
 private func evaluate(condition: any AsyncConditionTrait) throws -> Bool {
   guard let condition = condition as? any SyncConditionTrait
   else { throw UnexpectedAsyncError() }

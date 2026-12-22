@@ -60,6 +60,28 @@ private enum ConditionIssueProbe {
 }
 
 struct ConditionReportingTests: Rundown.Suite {
+  @Test
+  func cancellationDuringExampleSelectionEntersNoAncestorLifecycle() async throws {
+    let trace = OSAllocatedUnfairLock(initialState: [String]())
+    let caller = Task {
+      try await spec("root") {
+        beforeAll { trace.withLock { $0.append("setup") } }
+        context("nested") {
+          it("does not enter after selection is cancelled", .enabled {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try Task.checkCancellation()
+            return true
+          }) { trace.withLock { $0.append("body") } }
+        }
+        afterAll { trace.withLock { $0.append("cleanup") } }
+      }
+    }
+
+    try await caller.value
+    #expect(trace.withLock { $0.isEmpty })
+    #expect(!Task.isCancelled)
+  }
+
   @Test(arguments: SuspendedConditionHookPhase.allCases)
   func cancellationWhileAConditionIsSuspendedPreventsSetupAndPreservesCleanup(_ phase: SuspendedConditionHookPhase) async throws {
     let suspension = ConditionSuspension()
@@ -164,8 +186,8 @@ struct ConditionReportingTests: Rundown.Suite {
       }
     }
 
-    ConditionIssueProbe.check(issues, paths: ["root, group", "root, hook, before each: gate",
-                                            "root, wrapper, around each peer: gate", "root, does not run after its example gate fails"], line: line)
+    ConditionIssueProbe.check(issues, paths: ["root, group", "root, does not run after its example gate fails",
+                                            "root, hook, before each: gate", "root, wrapper, around each peer: gate"], line: line)
     #expect(trace.withLock { $0 } == ["cleanup", "sibling"])
     #expect(!Task.isCancelled)
   }

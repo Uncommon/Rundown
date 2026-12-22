@@ -163,6 +163,46 @@ struct DiscoveryFailingRootConditionSpec {
   var spec: SpecBody { return DiscoveryConditionFixture(.failure).build() }
 }
 
+private struct UnexpectedOmittedScope: AsyncScopeTrait {
+  func provideScope(for context: TraitContext, performing body: AsyncCall.Callback) async throws {
+    Issue.record("Entered a scope without included examples")
+    try await body()
+  }
+}
+
+private func conditionallyEmptySpec() -> SpecBody {
+  describe("root", UnexpectedOmittedScope()) {
+    beforeAll { Issue.record("Entered shared setup without included examples") }
+    context("nested", UnexpectedOmittedScope()) {
+      beforeAll { Issue.record("Entered nested setup without included examples") }
+      fIt("remains omitted despite focus", .enabled {
+        #expect(Test.current != nil && Test.Case.current == nil)
+        return false
+      }) {
+        Issue.record("Ran a focused example with a false condition")
+      }
+      afterAll {
+        Issue.record("Entered nested cleanup without included examples")
+      }
+    }
+    it("remains unfocused", .enabled {
+      Issue.record("Evaluated an unfocused predicate")
+      return true
+    }) { Issue.record("Restored an unfocused example") }
+    afterAll { Issue.record("Entered shared cleanup without included examples") }
+  }
+}
+
+@Spec
+struct DiscoveryConditionallyEmptySpec {
+  var spec: SpecBody { return conditionallyEmptySpec() }
+}
+
+@Spec(.leaves)
+struct DiscoveryConditionallyEmptyLeafSpec {
+  var spec: SpecBody { return conditionallyEmptySpec() }
+}
+
 struct DiscoveryConditionTests {
   @Test(arguments: [SpecDiscoveryUnit.topLevel, .leaves])
   func casePlanningIsObservationalAndFilteredCasesKeepRootOwnership(unit: SpecDiscoveryUnit) async throws {
@@ -173,20 +213,20 @@ struct DiscoveryConditionTests {
         it("runs first") { log.wrappedValue.append("first") }
         it("runs second") { log.wrappedValue.append("second") }
       }
-      context("Other", .enabled { Issue.record("Evaluated an unrelated group gate"); return true }) {
+      context("Other", .enabled { log.wrappedValue.append("gate other"); return true }) {
         it("does not run when its case is filtered out") { Issue.record("Ran an unrelated case") }
       }
       afterAll { log.wrappedValue.append("cleanup") }
     }
-    let cases = DiscoveryCase.makeCases(in: root.node.withoutDiscoveryRootLifecycle,
+    let cases = DiscoveryCase.makeCases(in: root.node,
                                         unit: unit, path: ["root"], indices: [])
     let selected = cases.filter { $0.path.contains(unit == .topLevel ? "Chosen" : "runs first") }
 
     #expect(log.wrappedValue.isEmpty)
     #expect(cases.count == (unit == .topLevel ? 2 : 3))
     #expect(selected.count == 1)
-    try await root.node.runDiscoveryRootHooks(with: PlainReporter()) {
-      for testCase in selected { try await testCase.root.run(with: PlainReporter()) }
+    try await root.node.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
+      for testCase in selected { try await testCase.runSelected(from: selection) }
     }
     let events = log.wrappedValue
     let rootGate = try #require(events.firstIndex(of: "gate root"))
@@ -195,7 +235,8 @@ struct DiscoveryConditionTests {
     let body = try #require(events.firstIndex(of: "first"))
 
     #expect(rootGate < setup)
-    #expect(setup < groupGate && groupGate < body)
+    #expect(groupGate < setup && setup < body)
+    #expect(events.contains("gate other"))
     #expect(events.filter { !$0.hasPrefix("gate ") } == ["setup", "first"]
       + (unit == .topLevel ? ["second"] : []) + ["cleanup"])
   }
@@ -203,18 +244,18 @@ struct DiscoveryConditionTests {
   @Test func repeatedRunsDoNotReuseRootResultsOrMoveItsGateAfterSetup() async throws {
     let log = Box([String]())
     let enabled = Box(false)
-    let root: ExampleGroup<AsyncCall> = describe("root", .enabled { enabled.wrappedValue }) {
+    let root: ExampleGroup<AsyncCall> = describe("root") {
       beforeAll { log.wrappedValue.append("setup") }
-      it("runs when the new run enables it") { log.wrappedValue.append("body") }
+      it("runs when the new run enables it", .enabled { enabled.wrappedValue }) { log.wrappedValue.append("body") }
       afterAll { log.wrappedValue.append("cleanup") }
     }
-    let cases = DiscoveryCase.makeCases(in: root.node.withoutDiscoveryRootLifecycle,
+    let cases = DiscoveryCase.makeCases(in: root.node,
                                         unit: .topLevel, path: ["root"], indices: [])
 
     for value in [false, true] {
       enabled.wrappedValue = value
-      try await root.node.runDiscoveryRootHooks(with: PlainReporter()) {
-        for testCase in cases { try await testCase.root.run(with: PlainReporter()) }
+      try await root.node.withDiscoveryRootLifecycle(with: PlainReporter()) { selection in
+        for testCase in cases { try await testCase.runSelected(from: selection) }
       }
     }
     #expect(log.wrappedValue == ["setup", "body", "cleanup"])

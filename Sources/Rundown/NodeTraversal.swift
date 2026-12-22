@@ -31,20 +31,58 @@ extension ExampleNode {
   /// Runs a group as the root of a run, in its own scope, with a runner of its
   /// own and a fresh path. Errors that the reporter propagates are thrown after
   /// everything has run.
+  /// `conditionsResolved` lets generated discovery cases reuse the selection
+  /// prepared by their enclosing function without evaluating conditions again.
   @DeAsyncRD
-  package func run(with reporter: any Reporter, warnsAboutExcludedFocus: Bool = true) async throws {
+  package func run(with reporter: any Reporter, warnsAboutExcludedFocus: Bool = true,
+                   conditionsResolved: Bool = false) async throws {
     if warnsAboutExcludedFocus { warnAboutExcludedFocus() }
     guard isSelected
     else { return }
-    await checkCanRun()
+    await checkIsolation()
     try await runInRootScope(reporter) {
+      // Check execution compatibility before predicates, so false conditions
+      // cannot hide unsupported conditions, scopes, or around hooks.
       guard try await validateComposition(reporter)
       else { return }
-      guard !reporter.shouldStop,
-            try handleConditionResult(await evaluateConditions(), reporter)
-      else { return }
-      try await traverse(reporter)
+      if conditionsResolved {
+        try await runSelected(with: reporter)
+      }
+      else {
+        try await withRunSelection(reporter) { selected in try await selected.runSelected(with: reporter) }
+      }
     }
+  }
+
+  /// Runs the already selected tree inside its root's trait scopes.
+  @DeAsyncRD
+  private func runSelected(with reporter: any Reporter) async throws {
+    guard !reporter.shouldStop
+    else { return }
+    if case .failed(let error?) = try await withTraitScopes(reporter, { try await traverse(reporter) }) {
+      throw error
+    }
+  }
+
+  /// Resolves example/group conditions before entering the selected lifecycle.
+  /// Reports predicate failures immediately, then propagates the first unhandled
+  /// error after independent selected branches and their cleanup finish.
+  @DeAsyncRD
+  private func withRunSelection(_ reporter: any Reporter,
+                                _ body: (Self) async throws -> Void) async throws {
+    guard !reporter.shouldStop,
+          try handleConditionResult(await evaluateConditions(), reporter)
+    else { return }
+    guard !reporter.shouldStop
+    else { return }
+    let selection = await resolvingChildConditions(reporter)
+    var firstError = selection.error
+
+    if selection.node.isSelected && !reporter.shouldStop {
+      do { try await body(selection.node) }
+      catch { firstError = firstError ?? error }
+    }
+    if let firstError { throw firstError }
   }
 
   package func warnAboutExcludedFocus() {
@@ -76,14 +114,14 @@ extension ExampleNode {
   /// Runs `body` with this node on the path, so that code inside it can find
   /// out where it is through `ExampleRunner.current`.
   @DeAsyncRD
-  fileprivate func withPath(_ body: () async -> Void) async {
+  func withPath(_ body: () async -> Void) async {
     await ExampleRunner.$elementStack.withValue(ExampleRunner.elementStack + [self]) {
       await body()
     }
   }
 
-  /// What happened to a node that ran in its own scope
-  fileprivate enum Outcome {
+  /// The completion, skip, or failure of an element's execution.
+  enum Outcome {
     /// Finished without issues, including an omitted disabled hook
     case completed
     /// A skip, in a place where a skip is not a failure
@@ -102,32 +140,30 @@ extension ExampleNode {
     guard !selected.isEmpty
     else { return }
 
-    // Rejected up front: a beforeAll that had already run would never get its
-    // matching afterAll.
     let concurrent = isConcurrent && reporter.allowsConcurrency
-    if concurrent && isolation == .mainActor {
-      throw ConcurrentDisallowedError()
-    }
-
     let hooks = inherited.including(self)
     try await withGroupHooks(reporter) {
       let error = await forEachChild(selected, concurrently: concurrent) { child in
-        guard try await child.checkChildConditions(reporter)
+        guard !reporter.shouldStop
         else { return }
-        try await self.runAround(self.selectedHooks(.aroundEachPeer)[...], reporter) {
-          try await self.runElement(child, reporter, inheriting: hooks)
+        let outcome = try await child.withTraitScopes(reporter, path: ExampleRunner.elementStack + [child]) {
+          try await self.runAround(self.selectedHooks(.aroundEachPeer)[...], reporter) {
+            try await self.runElement(child, reporter, inheriting: hooks)
+          }
         }
+        if case .failed(let error?) = outcome { throw error }
       }
       if let error { throw error }
     }
   }
 
-  /// Returns whether this node may run, checking its conditions before the
-  /// parent's peer hooks and wrappers. Returns false if the run is already stopping or
-  /// a condition disables or fails; throws failures the reporter propagates.
-  /// Only a failed condition opens a reporting scope for the node.
+  /// Returns whether this node's conditions permit it to remain selected.
+  /// Evaluates predicates before the parent's peer hooks and wrappers.
+  /// Returns false if the run is stopping or a condition disables or fails;
+  /// throws failures the reporter propagates. Only a failed condition opens
+  /// a reporting scope for this node.
   @DeAsyncRD
-  fileprivate func checkChildConditions(_ reporter: any Reporter) async throws -> Bool {
+  func checkConditionsForSelection(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
     else { return false }
     guard !conditions.isEmpty
@@ -161,7 +197,7 @@ extension ExampleNode {
       case .enabled:
         return true
       case .disabled(let metadata):
-        reporter.disabled(metadata, at: self)
+        reporter.reportDisabled(metadata, at: self)
         return false
       case .failed(let error, let sourceLocation):
         if case .failed(let propagated?) = outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
@@ -171,18 +207,18 @@ extension ExampleNode {
 
   private func outcomeOfConditionError(_ error: any Error, _ sourceLocation: DeclarationLocation?,
                                        _ reporter: any Reporter) -> Outcome {
-    let kind = reporter.classifyConditionError(error)
-    guard kind != .alreadyReported
-    else { return .failed(nil) }
+    switch reporter.classifyConditionError(error) {
+      case .alreadyReported:
+        return .failed(nil)
+      case .skip:
+        _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
+        return .failed(nil)
+      case .failure:
+        let decision = reporter.report(error, kind: .failure, at: self,
+                                       sourceLocation: sourceLocation ?? declarationLocation)
 
-    if kind == .skip {
-      _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
-      return .failed(nil)
+        return .failed(decision == .propagate ? error : nil)
     }
-    let decision = reporter.report(error, kind: .failure, at: self,
-                                   sourceLocation: sourceLocation ?? declarationLocation)
-
-    return .failed(decision == .propagate ? error : nil)
   }
 
   @DeAsyncRD
@@ -267,7 +303,7 @@ extension ExampleNode {
     else {
       do {
         try await runAround(hooks.around[...], reporter) {
-          try await self.runExampleHooks(hooks, reporter)
+          try await self.runExampleWithHooks(hooks, reporter)
         }
         return .completed
       }
@@ -286,10 +322,11 @@ extension ExampleNode {
     return outcome
   }
 
-  /// Setup and cleanup for a single example, after all enclosing group
-  /// setup has finished. Cleanup unwinds even when setup fails or skips.
+  /// Runs this example with its inherited setup and cleanup hooks, after all
+  /// enclosing group setup has finished. Cleanup unwinds even when setup fails
+  /// or skips.
   @DeAsyncRD
-  fileprivate func runExampleHooks(_ hooks: InheritedHooks, _ reporter: any Reporter) async throws {
+  fileprivate func runExampleWithHooks(_ hooks: InheritedHooks, _ reporter: any Reporter) async throws {
     var firstError: (any Error)?
     var setUpSucceeded = true
     for hook in hooks.before {
@@ -325,7 +362,7 @@ extension ExampleNode {
   /// An example or hook: calls its body in its scope, and reports an error.
   @DeAsyncRD
   fileprivate func runLeaf(_ reporter: any Reporter) async -> Outcome {
-    var outcome = Outcome.completed
+    let outcome = Box(Outcome.completed)
 
     await withPath {
       await reporter.scope(for: self) {
@@ -333,11 +370,11 @@ extension ExampleNode {
           switch await evaluateConditions() {
             case .enabled: break
             case .disabled(let metadata):
-              reporter.disabled(metadata, at: self)
+              reporter.reportDisabled(metadata, at: self)
               // A skipped outcome would abandon setup rather than omit one hook.
               return
             case .failed(let error, let sourceLocation):
-              outcome = outcomeOfConditionError(error, sourceLocation, reporter)
+              outcome.wrappedValue = outcomeOfConditionError(error, sourceLocation, reporter)
               return
           }
           switch phase {
@@ -348,34 +385,49 @@ extension ExampleNode {
             default: break
           }
         }
-        do {
-          try await FixtureExecution.$shouldStop.withValue({ reporter.shouldStop }) {
-            try await callBody()
+        let execute: @Sendable () async throws -> Void = {
+          do {
+            try await FixtureExecution.$shouldStop.withValue({ reporter.shouldStop }) {
+              try await callBody()
+            }
+          }
+          catch {
+            outcome.wrappedValue = outcomeOf(error, reporter)
+            if case .failed(let error?) = outcome.wrappedValue { throw error }
           }
         }
-        catch {
-          outcome = outcomeOf(error, reporter)
+        do {
+          if case .hook = kind {
+            switch try await withTraitScopes(reporter, execute) {
+              case .completed: break
+              case .skipped: outcome.wrappedValue = .skipped
+              case .failed(let error): outcome.wrappedValue = .failed(error)
+            }
+          }
+          else { try await execute() }
         }
+        catch { outcome.wrappedValue = .failed(error) }
       }
     }
-    return outcome
+    return outcome.wrappedValue
   }
 
-  private func outcomeOf(_ error: any Error, _ reporter: any Reporter) -> Outcome {
+  func outcomeOf(_ error: any Error, _ reporter: any Reporter) -> Outcome {
     if let errors = error as? FixtureErrors {
       return outcomeOfFixtureErrors(errors, reporter)
     }
-    let kind = reporter.classify(error)
-    if kind == .alreadyReported {
-      return .failed(nil)
-    }
-    let decision = reporter.report(error, kind: kind, at: self)
+    switch reporter.classify(error) {
+      case .alreadyReported:
+        return .failed(nil)
+      case .skip:
+        _ = reporter.report(error, kind: .skip, at: self)
+        // The caller checks whether the reporter has asked to stop the run.
+        return .skipped
+      case .failure:
+        let decision = reporter.report(error, kind: .failure, at: self)
 
-    // The caller checks whether the reporter has asked to stop the run.
-    if kind == .skip {
-      return .skipped
+        return .failed(decision == .propagate ? error : nil)
     }
-    return .failed(decision == .propagate ? error : nil)
   }
 
   private func outcomeOfFixtureErrors(_ errors: FixtureErrors, _ reporter: any Reporter) -> Outcome {
@@ -412,7 +464,7 @@ extension ExampleNode {
 
   /// Nests around hooks, outermost first, around `inner`.
   ///
-  /// A hook has no scope, but an error that it throws itself is reported. One
+  /// An around hook has no reporting scope, but an error it throws is reported. One
   /// that comes out of `inner` has been reported already, so it is only
   /// passed along. See `innerThrew` below for how the two are told apart.
   @DeAsyncRD
@@ -430,7 +482,7 @@ extension ExampleNode {
       switch result {
         case .enabled: break
         case .disabled(let metadata):
-          reporter.disabled(metadata, at: hook)
+          reporter.reportDisabled(metadata, at: hook)
           return try await runAround(hooks.dropFirst(), reporter, inner: inner)
         case .failed(let error, let sourceLocation):
           if case .failed(let propagated?) = hook.outcomeOfConditionError(error, sourceLocation, reporter) { throw propagated }
@@ -446,55 +498,65 @@ extension ExampleNode {
     // `callAround`, there's nothing in it to say whether the hook made it or
     // the callback did. So the callback notes that it threw, in `innerThrew`,
     // which is a `Box` because the callback is `@Sendable`.
-    let innerThrew = Box(false)
-    do {
-      try await hook.callAround {
-        do { try await self.runAround(hooks.dropFirst(), reporter, inner: inner) }
-        catch {
-          innerThrew.set()
+    let outcome = try await hook.withTraitScopes(reporter, path: ExampleRunner.elementStack + [hook]) {
+      let innerThrew = Box(false)
+      do {
+        try await hook.callAround {
+          do { try await self.runAround(hooks.dropFirst(), reporter, inner: inner) }
+          catch {
+            innerThrew.set()
+            throw error
+          }
+        }
+      }
+      catch {
+        // If the callback threw, the error is assumed to be the one that came
+        // out of it. It was reported where it happened, so reporting it again
+        // here would count it twice. A hook that catches the callback's error
+        // and throws a different one is treated the same, and that error isn't
+        // reported.
+        guard !innerThrew.wrappedValue
+        else { throw error }
+
+        // Otherwise the hook threw it, before calling the callback or after it
+        // returned.
+        // A skip ends only the hook. Before the callback, that means the element
+        // doesn't run and nothing needs undoing. After it, the element and its
+        // teardown have already run.
+        if case .failed(let error?) = hook.outcomeOf(error, reporter) {
           throw error
         }
       }
     }
-    catch {
-      // If the callback threw, the error is assumed to be the one that came
-      // out of it. It was reported where it happened, so reporting it again
-      // here would count it twice. A hook that catches the callback's error
-      // and throws a different one is treated the same, and that error isn't
-      // reported.
-      guard !innerThrew.wrappedValue
-      else { throw error }
-
-      // Otherwise the hook threw it, before calling the callback or after it
-      // returned.
-      // A skip ends only the hook. Before the callback, that means the element
-      // doesn't run and nothing needs undoing. After it, the element and its
-      // teardown have already run.
-      if case .failed(let error?) = hook.outcomeOf(error, reporter) {
-        throw error
-      }
-    }
+    if case .failed(let error?) = outcome { throw error }
   }
 }
 
 #if canImport(Darwin) && compiler(>=6.4)
 extension ExampleNode {
-  /// Checks root conditions before running the shared `beforeAll`/`afterAll`
-  /// lifecycle around `cases`. Calls `cases` only if the root is enabled and
-  /// setup succeeds. Generated case copies omit these conditions and hooks.
-  package func runDiscoveryRootHooks(with reporter: any Reporter, _ cases: () async throws -> Void) async throws {
+  /// Runs `cases` inside the scopes and setup/cleanup of the root group.
+  /// Resolves example/group conditions first, then calls `cases` with the selected
+  /// tree only if examples remain and setup succeeds. Generated cases reuse that
+  /// selection and omit root conditions, trait scopes, and group setup/cleanup,
+  /// which this function owns.
+  package func withDiscoveryRootLifecycle(with reporter: any Reporter,
+                                          _ cases: @Sendable (ExampleNode) async throws -> Void) async throws {
     guard !selectedChildren.isEmpty, !reporter.shouldStop
     else { return }
     try await runInRootScope(reporter) {
       guard try await validateComposition(reporter)
       else { return }
-      guard !reporter.shouldStop,
-            try handleConditionResult(await evaluateConditions(), reporter)
-      else { return }
-      try await withGroupHooks(reporter) {
-        // Each generated case enters its own traversal and path.
-        try await ExampleRunner.$current.withValue(nil) {
-          try await ExampleRunner.$elementStack.withValue([]) { try await cases() }
+      try await withRunSelection(reporter) { selected in
+        let outcome = try await selected.withTraitScopes(reporter) {
+          try await selected.withGroupHooks(reporter) {
+            // Each generated case enters its own traversal and path.
+            try await ExampleRunner.$current.withValue(nil) {
+              try await ExampleRunner.$elementStack.withValue([]) { try await cases(selected) }
+            }
+          }
+        }
+        if case .failed(let error?) = outcome {
+          throw error
         }
       }
     }
@@ -562,12 +624,15 @@ extension ExampleNode {
 }
 
 extension ExampleNode {
-  /// Checks whether selected "around" hooks can wrap asynchronous execution.
-  /// A synchronous "around" hook produces a `SynchronousAroundHookError` before setup.
+  /// Checks concurrency, scopes, and around hooks before asynchronous execution.
+  /// Main-actor concurrency throws `ConcurrentDisallowedError`.
   /// Returns false if stopping or a conflict is recorded; throws if the
-  /// reporter requests propagation.
+  /// reporter requests propagation of another conflict.
   fileprivate func validateComposition(_ reporter: any Reporter) async throws -> Bool {
     guard !reporter.shouldStop
+    else { return false }
+    try validateConcurrency(allowsConcurrency: reporter.allowsConcurrency)
+    guard try validateScopes(reporter, asynchronous: true)
     else { return false }
     guard let conflict = firstSynchronousAroundHook()
     else { return true }
@@ -580,13 +645,15 @@ extension ExampleNode {
     return false
   }
 
-  /// Checks whether all selected conditions support synchronous evaluation,
-  /// including cleanup-hook conditions, without evaluating any predicates.
-  /// An async-only condition produces an `AsynchronousConditionError` before
-  /// setup. Returns false if stopping or a conflict is recorded; throws if the
-  /// reporter requests propagation.
+  /// Checks concurrency, scopes, and conditions before synchronous execution,
+  /// including cleanup hooks, without evaluating predicates.
+  /// Main-actor concurrency throws `ConcurrentDisallowedError`. Other conflicts
+  /// return false if recorded or throw if the reporter requests propagation.
   fileprivate func validateComposition(_ reporter: any Reporter) throws -> Bool {
     guard !reporter.shouldStop
+    else { return false }
+    try validateConcurrency(allowsConcurrency: reporter.allowsConcurrency)
+    guard try validateScopes(reporter, asynchronous: false)
     else { return false }
     guard let conflict = firstAsyncOnlyCondition()
     else { return true }
@@ -603,15 +670,37 @@ extension ExampleNode {
     return false
   }
 
-  /// Async: any group can run from anywhere, because main-actor bodies are
-  /// awaited.
-  fileprivate func checkCanRun() async {}
+  /// Rejects main-actor concurrent groups in the structurally selected subtree.
+  /// Reporters that serialize children leave `.concurrent` inactive.
+  private func validateConcurrency(allowsConcurrency: Bool) throws {
+    guard allowsConcurrency, isSelected, isGroup, !selectedChildren.isEmpty
+    else { return }
+    if isConcurrent && isolation == .mainActor { throw ConcurrentDisallowedError() }
+    for child in selectedChildren {
+      try child.validateConcurrency(allowsConcurrency: allowsConcurrency)
+    }
+  }
 
-  /// Sync: main-actor bodies are called with `assumeIsolated`, which traps if
-  /// the code isn't on the main actor. This traps first, before anything has
-  /// run and with a message that says why, instead of partway through, when a
-  /// `beforeAll` has run and its `afterAll` never will.
-  fileprivate func checkCanRun() {
+  private func validateScopes(_ reporter: any Reporter, asynchronous: Bool) throws -> Bool {
+    guard let conflict = firstIncompatibleScope(asynchronous: asynchronous, allowsConcurrency: reporter.allowsConcurrency)
+    else { return true }
+
+    let path = conflict.ancestors + (conflict.node.isAroundHook ? [] : [conflict.node])
+    let decision = ExampleRunner.$elementStack.withValue(path) {
+      reporter.report(conflict.error, kind: .failure, at: conflict.node)
+    }
+
+    if decision == .propagate { throw conflict.error }
+    return false
+  }
+
+  /// Accepts any caller isolation for asynchronous execution, because
+  /// main-actor bodies are awaited.
+  fileprivate func checkIsolation() async {}
+
+  /// Traps before synchronous setup if this group requires the main actor and
+  /// the caller is not isolated to it. Its bodies later use `assumeIsolated`.
+  fileprivate func checkIsolation() {
     // A sync group can't mix isolations, so the root says what is inside
     if isolation == .mainActor {
       MainActor.preconditionIsolated("a group with main-actor nodes has to be run on the main actor")

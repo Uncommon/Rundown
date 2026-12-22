@@ -9,7 +9,8 @@ public extension Trait where Self == ConcurrentTrait {
   /// first will be captured, and it is rethrown by the test group after all the
   /// elements have finished and the `afterAll` hooks have run.
   ///
-  /// Groups that run on the main actor can't be concurrent. Running one throws
-  /// `ConcurrentDisallowedError` before any of its hooks run.
+  /// Runners that honor this trait reject main-actor concurrent groups with
+  /// `ConcurrentDisallowedError` during preflight, before evaluating conditions
+  /// or entering scopes or hooks.
   static var concurrent: Self { .init() }
 }

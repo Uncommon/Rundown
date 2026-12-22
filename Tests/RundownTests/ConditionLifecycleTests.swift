@@ -149,7 +149,7 @@ final class ConditionLifecycleTests: XCTestCase {
   }
 
   func testFixtureAndConditionalCleanupFailuresPreserveTheFirstErrorAndRemainingCleanup() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let log = Box([String]())
       let reporter = RecordingReporter(decision: decision)
       let fixture = Fixture {
@@ -176,7 +176,7 @@ final class ConditionLifecycleTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)

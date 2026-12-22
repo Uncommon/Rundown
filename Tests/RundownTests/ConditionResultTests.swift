@@ -120,8 +120,8 @@ final class ConditionResultTests: XCTestCase {
                                     "exit root/after each peer", "exit root"])
   }
 
-  func testGateFailuresPreserveSiblingsAndEnteredAncestorCleanup() throws {
-    for decision in [ErrorHandlingDecision.record, .propagate] {
+  func testSelectionFailuresPreserveIncludedSiblingsAndTheirAncestorCleanup() throws {
+    for decision in [ErrorHandlingDecision.handled, .propagate] {
       let log = Box([String]())
       let reporter = RecordingReporter(decision: decision)
       let group: ExampleGroup<SyncCall> = describe("root") {
@@ -134,13 +134,13 @@ final class ConditionResultTests: XCTestCase {
 
       do {
         try group.node.run(with: reporter)
-        XCTAssertEqual(decision, .record)
+        XCTAssertEqual(decision, .handled)
       }
       catch {
         XCTAssertEqual(decision, .propagate)
         XCTAssertEqual(error as? TestError, .init(id: 7))
       }
-      XCTAssertEqual(log.wrappedValue, ["setup", "gate:failure", "peer", "sibling", "cleanup"])
+      XCTAssertEqual(log.wrappedValue, ["gate:failure", "setup", "peer", "sibling", "cleanup"])
       XCTAssertEqual(reporter.events.filter { $0.hasPrefix("failure") }, ["failure root/stops before setup"])
     }
   }
@@ -236,8 +236,8 @@ final class ConditionResultTests: XCTestCase {
 
     XCTAssertTrue(log.wrappedValue.isEmpty)
     try await group.run()
-    XCTAssertEqual(log.wrappedValue, ["gate:root", "setup", "gate:group", "gate:sync", "gate:fixture",
-                                      "gate:permitted", "peer>", "peer before", "each>", "before", "body", "after", "<each",
+    XCTAssertEqual(log.wrappedValue, ["gate:root", "gate:group", "gate:sync", "gate:fixture",
+                                      "gate:permitted", "setup", "peer>", "peer before", "each>", "before", "body", "after", "<each",
                                       "peer after", "<peer", "cleanup"])
   }
 }
@@ -290,7 +290,7 @@ extension MultiRunTests {
       }
 
       try runner(group)
-      XCTAssertEqual(log.wrappedValue, ["gate:root", "setup", "gate:group", "gate:example", "gate:sibling",
+      XCTAssertEqual(log.wrappedValue, ["gate:root", "gate:group", "gate:example", "gate:sibling", "setup",
                                         "peer>", "peer before", "each>", "before", "fixture>", "body", "<fixture",
                                         "after", "<each", "peer after", "<peer", "cleanup"], type)
     }

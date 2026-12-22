@@ -38,7 +38,7 @@ If you have `try` inside an `#expect()` call, the compiler may fail to type chec
 
 ## Reusing Swift Testing traits
 
-`Testing.ConditionTrait` values can be used directly:
+While Rundown has its own condition traits, `Testing.ConditionTrait` values can also be used directly:
 
 ```swift
 let condition = Testing.ConditionTrait.enabled(if: true)
@@ -51,6 +51,25 @@ try await spec("Checkout") {
 ```
 
 Note that Swift Testing's conditions are always `async`, so you must use the `async` version of `spec()`.
+
+Swift Testing tags can also be reused directly alongside [Rundown tags](Elements.md#tags). Mixed calls require type-qualified values: `.tags(SpecTag.fast, Tag.integration)`. In mixed lists, Swift Testing tags are converted to Rundown's `SpecTag` values; lists containing only Swift Testing tags retain their original values.
+
+Filters also accept both kinds, including `.withTagFilter([SpecTag.fast, Tag.integration])`. Tags with the same declared name and namespace match across frameworks.
+
+Tags on Rundown elements are not added to the enclosing Swift Testing test, including generated `@Spec` cases. Host tag filters therefore do not see inner Rundown tags.
+
+Custom scope traits can conform to both frameworks and delegate to a shared helper. For the [`Tenant` trait](Elements.md#scopes) example, add:
+
+```swift
+extension Tenant: Testing.TestTrait, Testing.TestScoping {
+  func provideScope(for test: Testing.Test, testCase: Testing.Test.Case?,
+                    performing body: @Sendable () async throws -> Void) async throws {
+    try await withTenant(performing: body)
+  }
+}
+```
+
+The same value can then be used on a Rundown element or a host `@Test`. Host-only behavior such as `prepare(for:)` or an existing `TestScoping` witness does not automatically run for inner Rundown elements.
 
 ## Experimental discovery with `@Spec`
 
@@ -72,6 +91,6 @@ struct CheckoutSpec {
 }
 ```
 
-Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so disabled elements can still appear as cases.
+Use a non-generic struct, and if there is an `init()` it must have no parameters. Discovery does not evaluate conditions, so omitted elements can still appear as cases. Group/example conditions finish selection before shared setup, in the host function context (`Test.Case.current == nil`). This preparation can evaluate predicates for cases the host later filters out. Hook conditions are checked when invoked.
 
 These `@Spec` tests run with the whole target, but currently do not appear in Xcode's test navigator.
