@@ -63,7 +63,7 @@ private final class DiscoveryScopeFixture: Sendable {
 
   func record(_ name: String) { trace.withLock { $0.append(.init(name: name)) } }
 
-  private func scope(_ name: String) -> DiscoveryNativeScope { .init(name: name, fixture: self) }
+  private func scope(_ name: String) -> DiscoveryScope { .init(name: name, fixture: self) }
 
   private func rootPhase(_ name: String) {
     #expect(DiscoveryScopeContext.layers == ["outer", "root"])
@@ -188,7 +188,7 @@ private final class DiscoveryScopeValue {
   var uses = 0
 }
 
-private struct DiscoveryNativeScope: AsyncScopeTrait {
+private struct DiscoveryScope: AsyncScopeTrait {
   let name: String
   let fixture: DiscoveryScopeFixture
 

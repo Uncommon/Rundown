@@ -47,10 +47,10 @@ struct SharedScope: Rundown.AsyncScopeTrait, Testing.TestTrait, Testing.SuiteTra
 }
 
 @Test(.tags(.externalHost), SharedScope())
-func sharesScopeHelperWithNativeRundownTraits() async throws {
+func sharesScopeHelperWithRundownTraits() async throws {
   let scope: any Rundown.ScopeTrait = SharedScope()
-  let imported: Testing.Tag.List = .tags(.externalHost, .externalHost)
-  let metadata: any Rundown.MetadataTrait = imported
+  let testingTags: Testing.Tag.List = .tags(.externalHost, .externalHost)
+  let metadata: any Rundown.MetadataTrait = testingTags
   let _: SpecTag = .init(Tag.externalHost)
   let group: ExampleGroup<AsyncCall> = describe("external scope", scope, metadata) {
     aroundEach { run in try await ScopeContext.withBinding(performing: run) }
@@ -61,13 +61,13 @@ func sharesScopeHelperWithNativeRundownTraits() async throws {
 }
 
 func conditionCapabilities() async throws {
-  let native: any Rundown.AsyncConditionTrait = SharedCondition()
-  _ = try await native.evaluate()
+  let rundownCondition: any Rundown.AsyncConditionTrait = SharedCondition()
+  _ = try await rundownCondition.evaluate()
   let testing: any Testing.TestTrait = SharedCondition()
   _ = testing.comments
 }
 
-func importedCondition() async throws {
+func swiftTestingCondition() async throws {
   let value = Testing.ConditionTrait.enabled(if: true)
   let condition: any Rundown.AsyncConditionTrait = value
 
@@ -75,7 +75,7 @@ func importedCondition() async throws {
   _ = value.traitMetadata.sourceLocation
 }
 
-func nativeConditionFactories() async throws {
+func rundownConditionFactories() async throws {
   let traits: [any Rundown.Trait] = [.enabled(if: true, "service available"),
                                     .disabled(if: false, "service unavailable"),
                                     .disabled("maintenance"),
@@ -101,7 +101,7 @@ func mixedConditionGroup() -> ExampleGroup<AsyncCall> {
   describe("external client", .enabled(if: true), Testing.ConditionTrait.requiresExternalService) {
     beforeAll("service", .enabled { true }) { await Task.yield() }
     aroundEach("wrapper", Testing.ConditionTrait.disabled(if: false)) { run in try await run() }
-    it("accepts native and concrete imported conditions", .enabled(if: true),
+    it("accepts Rundown, Swift Testing, and shared conditions", .enabled(if: true),
        Testing.ConditionTrait.enabled(if: true), SharedCondition()) { await Task.yield() }
     it("accepts prebuilt disabled conditions", Testing.ConditionTrait.disabled("Maintenance")) {}
     afterAll("cleanup", .disabled { false }) { await Task.yield() }
@@ -112,7 +112,7 @@ func synchronousMixedConditionGroup() -> ExampleGroup<SyncCall> {
   describe("global sync", .enabled(if: true), Testing.ConditionTrait.requiresExternalService) {
     aroundEach(.enabled(if: true)) { run in try run() }
     beforeEach("setup", .disabled(if: false)) {}
-    it("accepts native and concrete imported values", Testing.ConditionTrait.requiresExternalService,
+    it("accepts Swift Testing and shared conditions", Testing.ConditionTrait.requiresExternalService,
        SharedCondition()) {}
     afterEach("cleanup", .enabled(if: true)) {}
   }
@@ -153,7 +153,7 @@ struct MainActorClient: MainActorDSL {
 struct HostedClient: Rundown.Suite {
   func synchronousSpec() throws {
     try spec {
-      it("accepts native and imported values", .enabled(if: true), Testing.ConditionTrait.requiresExternalService) {}
+      it("accepts Rundown and Swift Testing conditions", .enabled(if: true), Testing.ConditionTrait.requiresExternalService) {}
     }
   }
 

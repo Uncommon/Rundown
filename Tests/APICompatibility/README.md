@@ -2,7 +2,7 @@
 
 Checks that external clients can use Rundown's public API and that unsupported code fails compilation. CI runs these checks after the package tests for each compiler/SwiftSyntax pair.
 
-- `CoreOnlyClient.swift` uses native conditions, tags, scopes, and run entry points. Its dependency graph must exclude `Testing` and `RundownSwiftTesting`.
+- `CoreOnlyClient.swift` uses Rundown conditions, tags, scopes, and run entry points. Its dependency graph must exclude `Testing` and `RundownSwiftTesting`.
 - `SwiftTestingClient.swift` checks concrete Swift Testing trait reuse, mixed tags, custom conformances, factory lookup, and the global/main-actor DSL and hosted entry points.
 - `Negative/` contains expected compiler errors for invalid tags, incompatible callbacks, erased Testing traits, and Testing-only shorthand.
 

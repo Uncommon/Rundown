@@ -18,7 +18,7 @@ private enum AssertionProbe {
 
 struct AsyncAssertionPathTests: Rundown.Suite {
   @Test(AssertionProbe.capture)
-  func asyncSpecAddsPathsToNativeAssertions() async throws {
+  func asyncSpecAddsPathsToSwiftTestingAssertions() async throws {
     let issues = OSAllocatedUnfairLock(initialState: [Issue]())
 
     try await AssertionProbe.$issues.withValue(issues) {

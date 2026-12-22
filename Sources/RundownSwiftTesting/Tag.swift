@@ -13,7 +13,7 @@ extension Testing.Tag.List: Rundown.MetadataTrait {
 
 public extension Rundown.SpecTag {
   /// Converts a Swift Testing tag, preserving its declared member path.
-  /// The result compares equal to a native `SpecTag` declared with the same
+  /// The result compares equal to a `SpecTag` declared with the same
   /// name and namespace.
   init(_ tag: Testing.Tag) {
     // The coding key is the serialized identity, with a leading period for a
@@ -40,7 +40,7 @@ public extension Rundown.Trait where Self == Testing.Tag.List {
 
 public extension ExampleGroup {
   /// Returns a copy selecting examples matching any of the Swift Testing tags.
-  /// Uses the same selection rules as filtering with native `SpecTag` values.
+  /// Uses the same selection rules as filtering with `SpecTag` values.
   @_disfavoredOverload
   func withTagFilter(_ tags: Set<Testing.Tag>) -> Self {
     withTagFilter(Set(tags.map(Rundown.SpecTag.init)))

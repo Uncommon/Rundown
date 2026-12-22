@@ -2,7 +2,7 @@
 
 This separate Swift 6.2 package checks that consumers can compile and link Rundown tests for its supported Apple platforms. It depends on the local Rundown package and uses ordinary imports, with separate targets for XCTest and Swift Testing.
 
-The examples cover synchronous and asynchronous specs, native/imported/mixed tag filtering, all four typed scope protocols, main-actor isolation, around hooks, and per-example fixtures. Scope bindings are checked during fixture setup, bodies, and cleanup. The XCTest target imports only Rundown; the Swift Testing target also checks imported tags. The fixture excludes the main suite's macOS-only subprocess tests and the experimental Swift 6.4 `@Spec` discovery API.
+The examples cover synchronous and asynchronous specs, Rundown and Swift Testing tag filtering (including mixed lists), all four typed scope protocols, main-actor isolation, around hooks, and per-example fixtures. Scope bindings are checked during fixture setup, bodies, and cleanup. The XCTest target imports only Rundown. The fixture excludes the main suite's macOS-only subprocess tests and the experimental Swift 6.4 `@Spec` discovery API.
 
 ## Build destinations
 

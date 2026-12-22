@@ -53,7 +53,7 @@ func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
 
   return describe("core sync", scope, .enabled(if: true)) {
     beforeEach("service", CoreOnlyCondition()) {}
-    it("accepts native condition shorthand", .enabled(if: true), .tags(.fast)) {}
+    it("accepts Rundown condition shorthand", .enabled(if: true), .tags(.fast)) {}
     afterEach("cleanup", .disabled(if: false)) {}
   }
 }
@@ -61,7 +61,7 @@ func coreOnlySynchronousGroup() -> ExampleGroup<SyncCall> {
 func coreOnlyAsynchronousGroup() -> ExampleGroup<AsyncCall> {
   describe("core async", CoreOnlyScope(), .enabled { true }) {
     beforeEach("service", CoreOnlyCondition()) { await Task.yield() }
-    it("accepts asynchronous native conditions", .enabled { true }) { await Task.yield() }
+    it("accepts asynchronous Rundown conditions", .enabled { true }) { await Task.yield() }
     afterEach("cleanup", .disabled { false }) { await Task.yield() }
   }
 }

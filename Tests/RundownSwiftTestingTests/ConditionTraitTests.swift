@@ -1,7 +1,7 @@
 import RundownSwiftTesting
 import Testing
 
-private final class ImportedConditionFailure: Error {}
+private final class ConditionEvaluationFailure: Error {}
 
 private extension Testing.Trait where Self == Testing.ConditionTrait {
   static func requiresAvailableService(_ available: Bool) -> Self {
@@ -39,7 +39,7 @@ struct ConditionTraitTests {
   }
 
   @Test(arguments: [false, true])
-  func prebuiltSynchronousFactoriesKeepTheirResultsThroughNativeExistentials(_ available: Bool) async throws {
+  func prebuiltSynchronousFactoriesKeepTheirResultsThroughRundownProtocols(_ available: Bool) async throws {
     let enabled = Testing.ConditionTrait.enabled(if: available, "Service available")
     let disabled = Testing.ConditionTrait.disabled(if: available, "Service unavailable")
     let conditions: [any Rundown.AsyncConditionTrait] = [enabled, disabled]
@@ -54,7 +54,7 @@ struct ConditionTraitTests {
   }
 
   @Test(arguments: [false, true])
-  func asynchronousFactoriesKeepTheirResultsThroughNativeExistentials(_ available: Bool) async throws {
+  func asynchronousFactoriesKeepTheirResultsThroughRundownProtocols(_ available: Bool) async throws {
     let enabled = Testing.ConditionTrait.enabled {
       await Task.yield()
       return available
@@ -87,7 +87,7 @@ struct ConditionTraitTests {
   }
 
   @Test func synchronousAndAsynchronousFactoriesPreserveTheOriginalThrownError() async {
-    let failure = ImportedConditionFailure()
+    let failure = ConditionEvaluationFailure()
     let fail: @Sendable () throws -> Bool = { throw failure }
     let enabled = Testing.ConditionTrait.enabled(if: try fail())
     let disabled = Testing.ConditionTrait.disabled(if: try fail())
@@ -107,7 +107,7 @@ struct ConditionTraitTests {
         Issue.record("Expected the original predicate error")
       }
       catch {
-        #expect((error as? ImportedConditionFailure) === failure)
+        #expect((error as? ConditionEvaluationFailure) === failure)
       }
     }
   }
@@ -115,25 +115,25 @@ struct ConditionTraitTests {
   @Test(Testing.ConditionTrait.requiresAvailableService(true), arguments: [false, true])
   func customFactoriesReuseConcreteValuesAndMetadata(_ available: Bool) async throws {
     let value = Testing.ConditionTrait.requiresAvailableService(available)
-    let native: any Rundown.AsyncConditionTrait = value
+    let rundownCondition: any Rundown.AsyncConditionTrait = value
     let metadata: any Rundown.MetadataTrait = value
     let testing: any Testing.TestTrait = value
-    let enabled = try await native.evaluate()
+    let enabled = try await rundownCondition.evaluate()
 
     #expect(enabled == available)
     #expect(metadata.traitMetadata.comments == ["Service required"])
     #expect(metadata.traitMetadata.comments == testing.comments.map(\.rawValue))
-    #expect(!(native is any Rundown.SyncConditionTrait))
+    #expect(!(rundownCondition is any Rundown.SyncConditionTrait))
   }
 
   @Test(SharedServiceCondition(available: true), arguments: [false, true])
   func dualConformersShareEvaluationAndKeepFrameworkMetadataIndependent(_ available: Bool) async throws {
     let value = SharedServiceCondition(available: available)
-    let native: any Rundown.SyncConditionTrait = value
+    let rundownCondition: any Rundown.SyncConditionTrait = value
     let asynchronous: any Rundown.AsyncConditionTrait = value
     let testing: any Testing.TestTrait = value
     let testingSuite: any Testing.SuiteTrait = value
-    let synchronousResult = try native.evaluateSynchronously()
+    let synchronousResult = try rundownCondition.evaluateSynchronously()
     let asynchronousResult = try await asynchronous.evaluate()
 
     #expect(synchronousResult == available)

@@ -1,4 +1,5 @@
-/// A value that supplies a native tag for mixed tag lists and example filters.
+/// A value that supplies a tag for mixed tag lists (like from Rundown and
+/// Swift Testing) and example filters.
 public protocol SpecTagConvertible: Sendable {
   /// The tag whose identity is used for matching and deduplication.
   var specTag: SpecTag { get }
@@ -36,7 +37,7 @@ public struct SpecTag: Hashable, SpecTagConvertible {
 public extension Trait where Self == SpecTag.List {
   static func tags(_ tags: SpecTag...) -> Self { .init(Set(tags)) }
 
-  /// Creates a native tag list from values of different tag types.
+  /// Creates a Rundown tag list from values of different tag types.
   /// Qualify mixed tag names with their types, such as `SpecTag.fast`.
   @_disfavoredOverload
   static func tags<First: SpecTagConvertible>(_ first: First, _ remaining: any SpecTagConvertible...) -> Self {

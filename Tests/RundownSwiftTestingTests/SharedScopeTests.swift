@@ -81,17 +81,17 @@ struct SharedScopeTests: Rundown.Suite {
   @Test(SharedContextScope(name: "host"))
   func sharedHelperAlsoWorksInAroundHooksAndUnwindsOriginalFailures() async throws {
     let events = try #require(SharedScopeContext.events)
-    let group: ExampleGroup<AsyncCall> = describe("root", SharedContextScope(name: "native")) {
+    let group: ExampleGroup<AsyncCall> = describe("root", SharedContextScope(name: "root")) {
       aroundEach { run in
         try await withSharedContext("helper:around", events: events, performing: run)
       }
       it("throws within all shared wrappers") {
-        #expect(SharedScopeContext.layers == ["testing:host", "rundown:native", "helper:around"])
+        #expect(SharedScopeContext.layers == ["testing:host", "rundown:root", "helper:around"])
         events.withLock { $0.append("body") }
         throw SharedScopeFailure()
       }
       afterEach {
-        #expect(SharedScopeContext.layers == ["testing:host", "rundown:native", "helper:around"])
+        #expect(SharedScopeContext.layers == ["testing:host", "rundown:root", "helper:around"])
         events.withLock { $0.append("cleanup") }
       }
     }
@@ -102,7 +102,7 @@ struct SharedScopeTests: Rundown.Suite {
     }
     catch { #expect(error is SharedScopeFailure) }
     #expect(SharedScopeContext.layers == ["testing:host"])
-    #expect(events.withLock { $0 } == ["testing:host>", "rundown:native>", "helper:around>", "body", "cleanup",
-                                      "<helper:around", "<rundown:native"])
+    #expect(events.withLock { $0 } == ["testing:host>", "rundown:root>", "helper:around>", "body", "cleanup",
+                                      "<helper:around", "<rundown:root"])
   }
 }

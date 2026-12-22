@@ -51,7 +51,7 @@ struct SwiftTestingWithXCTestImported: Rundown.Suite {
 
 @MainActor
 final class XCTestWithSwiftTestingImported: Rundown.TestCase {
-  func testImportedTagsFilterBeforePreflightAndKeepTheEnteredLifecycle() throws {
+  func testSwiftTestingTagsFilterBeforePreflightAndKeepTheEnteredLifecycle() throws {
     var events: [String] = []
     let fixture = MainActorFixture {
       MainActor.assertIsolated()

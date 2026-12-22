@@ -104,7 +104,7 @@ public struct ExampleGroup<Call: CallType>: TestExample {
   }
 
   /// Returns a copy selecting examples matching any of the supplied tag values.
-  /// Converts mixed tag types to native identities using the same selection
+  /// Converts mixed tag types to `SpecTag` values using the same selection
   /// rules as the set overload. An empty array selects no examples.
   @_disfavoredOverload
   public func withTagFilter(_ tags: [any SpecTagConvertible]) -> Self {

@@ -40,7 +40,7 @@ public struct DiscoverySpecMacro: MemberMacro {
 
     let arguments = unit.map { "unit: \($0.trimmed)," } ?? ""
     let test = record("__rundownSpecRecord", context: 2, store: "store", arguments: arguments)
-    // A native @Suite already emits a record for this suite ID.
+    // Swift Testing's @Suite already emits a record for this suite ID.
     if spec.attributes.contains(where: { $0.as(AttributeSyntax.self)?.unqualifiedName == "Suite" }) {
       return [test]
     }
