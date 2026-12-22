@@ -120,26 +120,28 @@ extension ExampleNode {
 
   private func callScope(_ scope: any ScopeTrait, _ context: TraitContext,
                          _ body: @Sendable () async throws -> Void) async throws {
-    if isolation == .mainActor, let scope = scope as? any AsyncMainScopeTrait {
-      try await scope.provideScope(for: context, performingOnMainActor: { try await body() })
+    switch (isolation, scope) {
+      case (.mainActor, let scope as any AsyncMainScopeTrait):
+        try await scope.provideScope(for: context, performingOnMainActor: { try await body() })
+      case (.nonisolated, let scope as any AsyncScopeTrait):
+        try await scope.provideScope(for: context, performing: body)
+      default:
+        throw IncompatibleScopeError(path: context.path, reason: "An asynchronous scope is required.")
     }
-    else if isolation == .nonisolated, let scope = scope as? any AsyncScopeTrait {
-      try await scope.provideScope(for: context, performing: body)
-    }
-    else { throw IncompatibleScopeError(path: context.path, reason: "An asynchronous scope is required.") }
   }
 
   private func callScope(_ scope: any ScopeTrait, _ context: TraitContext,
                          _ body: @Sendable () throws -> Void) throws {
-    if isolation == .mainActor, let scope = scope as? any SyncMainScopeTrait {
-      try MainActor.assumeIsolated {
-        try scope.provideScope(for: context, performingOnMainActor: { try body() })
-      }
+    switch (isolation, scope) {
+      case (.mainActor, let scope as any SyncMainScopeTrait):
+        try MainActor.assumeIsolated {
+          try scope.provideScope(for: context, performingOnMainActor: { try body() })
+        }
+      case (.nonisolated, let scope as any SyncScopeTrait):
+        try scope.provideScope(for: context, performing: body)
+      default:
+        throw IncompatibleScopeError(path: context.path, reason: "A synchronous scope is required.")
     }
-    else if isolation == .nonisolated, let scope = scope as? any SyncScopeTrait {
-      try scope.provideScope(for: context, performing: body)
-    }
-    else { throw IncompatibleScopeError(path: context.path, reason: "A synchronous scope is required.") }
   }
 
   /// Finds the first scope incompatible with this run, returning its node,
@@ -158,12 +160,11 @@ extension ExampleNode {
     // An incompatible scope is a declaration error, so interrupting the run
     // is intentional even when the group would execute no user code.
     for scope in scopes {
-      let compatible: Bool
-      if asynchronous {
-        compatible = isolation == .mainActor ? scope is any AsyncMainScopeTrait : scope is any AsyncScopeTrait
-      }
-      else {
-        compatible = isolation == .mainActor ? scope is any SyncMainScopeTrait : scope is any SyncScopeTrait
+      let compatible = switch (asynchronous, isolation) {
+        case (true, .mainActor): scope is any AsyncMainScopeTrait
+        case (true, .nonisolated): scope is any AsyncScopeTrait
+        case (false, .mainActor): scope is any SyncMainScopeTrait
+        case (false, .nonisolated): scope is any SyncScopeTrait
       }
       if !compatible {
         let mode = asynchronous ? "asynchronous" : "synchronous"

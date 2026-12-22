@@ -27,18 +27,18 @@ struct SwiftTestingReporter: Reporter {
   }
 
   func classify(_ error: any Error) -> ErrorKind {
-    if error is ExpectationFailedError {
-      return .alreadyReported
+    switch error {
+      case is ExpectationFailedError:
+        return .alreadyReported
+      case is CancellationError where Task.isCancelled:
+        return .skip
+      // Test.cancel throws a type that the toolchain's Testing module does not
+      // expose. Match its qualified name to avoid catching unrelated errors.
+      case _ where String(reflecting: type(of: error)) == "Testing.SkipInfo":
+        return .skip
+      default:
+        return .failure
     }
-    if error is CancellationError, Task.isCancelled {
-      return .skip
-    }
-    // Test.cancel throws a type that the toolchain's Testing module does not
-    // expose. Match its qualified name to avoid catching unrelated errors.
-    if String(reflecting: type(of: error)) == "Testing.SkipInfo" {
-      return .skip
-    }
-    return .failure
   }
 
   func classifyConditionError(_ error: any Error) -> ErrorKind {
@@ -49,17 +49,21 @@ struct SwiftTestingReporter: Reporter {
 
   func report(_ error: any Error, kind: ErrorKind, at node: ExampleNode,
               sourceLocation: DeclarationLocation?) -> ErrorHandlingDecision {
-    if kind == .skip {
-      // A child can observe cancellation before the rest of the run does.
-      receivedCancellation.withLock { $0 = true }
-      if cancelsTaskOnSkip && !Task.isCancelled {
-        // Test.cancel throws in a parameterized function scope, where there
-        // is no current case to cancel. Root teardown still needs cancellation.
-        withUnsafeCurrentTask { $0?.cancel() }
-      }
+    switch kind {
+      case .skip:
+        // A child can observe cancellation before the rest of the run does.
+        receivedCancellation.withLock { $0 = true }
+        if cancelsTaskOnSkip && !Task.isCancelled {
+          // Test.cancel throws in a parameterized function scope, where there
+          // is no current case to cancel. Root teardown still needs cancellation.
+          withUnsafeCurrentTask { $0?.cancel() }
+        }
+        return .handled
+      case .alreadyReported:
+        return .handled
+      case .failure:
+        break
     }
-    guard kind == .failure
-    else { return .handled }
 
     var path = ExampleRunner.current?.path ?? []
     // An around hook wraps its child outside its own node scope.

@@ -272,12 +272,12 @@ extension ScopeCancellationTests {
   func cancellationBetweenEntryAndBodyIsHandledInEveryFlavor(_ asynchronous: Bool, _ mainActor: Bool) async throws {
     let trace = OSAllocatedUnfairLock(initialState: [String]())
     let caller = Task {
-      if mainActor {
-        if asynchronous { try await MainScopeCancellationHost().runAsync(trace) }
-        else { try await MainScopeCancellationHost().runSync(trace) }
+      switch (mainActor, asynchronous) {
+        case (true, true): try await MainScopeCancellationHost().runAsync(trace)
+        case (true, false): try await MainScopeCancellationHost().runSync(trace)
+        case (false, true): try await ScopeCancellationHost().runAsync(trace)
+        case (false, false): try ScopeCancellationHost().runSync(trace)
       }
-      else if asynchronous { try await ScopeCancellationHost().runAsync(trace) }
-      else { try ScopeCancellationHost().runSync(trace) }
     }
 
     try await caller.value

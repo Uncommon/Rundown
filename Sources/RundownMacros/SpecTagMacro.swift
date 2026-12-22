@@ -20,22 +20,23 @@ public struct SpecTagMacro: AccessorMacro {
 
     var path: [String] = []
     for ancestor in context.lexicalContext.reversed() {
-      if let extensionDecl = ancestor.as(ExtensionDeclSyntax.self) {
-        guard let components = typePath(extensionDecl.extendedType)
-        else { throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type") }
-        path += components
-      }
-      else if let type = ancestor.as(EnumDeclSyntax.self) { path.append(name(type.name)) }
-      else if let type = ancestor.as(StructDeclSyntax.self) { path.append(name(type.name)) }
-      else if let type = ancestor.as(ClassDeclSyntax.self) { path.append(name(type.name)) }
-      else {
-        throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
+      switch ancestor.as(SyntaxEnum.self) {
+        case .extensionDecl(let extensionDecl):
+          guard let components = typePath(extensionDecl.extendedType)
+          else { throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type") }
+          path += components
+        case .enumDecl(let type): path.append(name(type.name))
+        case .structDecl(let type): path.append(name(type.name))
+        case .classDecl(let type): path.append(name(type.name))
+        default:
+          throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
       }
     }
-    if path.starts(with: ["Rundown", "SpecTag"]) { path.removeFirst(2) }
-    else if path.first == "SpecTag" { path.removeFirst() }
-    else {
-      throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
+    switch (path.first, path.dropFirst().first) {
+      case ("Rundown", "SpecTag"): path.removeFirst(2)
+      case ("SpecTag", _): path.removeFirst()
+      default:
+        throw MacroExpansionErrorMessage("@Rundown.SpecTag requires an extension of Rundown.SpecTag or a nested type")
     }
 
     guard let type = binding.typeAnnotation?.type,
@@ -56,13 +57,15 @@ public struct SpecTagMacro: AccessorMacro {
   }
 
   private static func typePath(_ type: TypeSyntax) -> [String]? {
-    if let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil {
-      return [name(identifier.name)]
+    switch Syntax(type).as(SyntaxEnum.self) {
+      case .identifierType(let identifier) where identifier.genericArgumentClause == nil:
+        return [name(identifier.name)]
+      case .memberType(let member) where member.genericArgumentClause == nil:
+        guard let base = typePath(member.baseType)
+        else { return nil }
+        return base + [name(member.name)]
+      default:
+        return nil
     }
-    if let member = type.as(MemberTypeSyntax.self), member.genericArgumentClause == nil,
-       let base = typePath(member.baseType) {
-      return base + [name(member.name)]
-    }
-    return nil
   }
 }

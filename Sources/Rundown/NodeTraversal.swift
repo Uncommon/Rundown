@@ -207,18 +207,18 @@ extension ExampleNode {
 
   private func outcomeOfConditionError(_ error: any Error, _ sourceLocation: DeclarationLocation?,
                                        _ reporter: any Reporter) -> Outcome {
-    let kind = reporter.classifyConditionError(error)
-    guard kind != .alreadyReported
-    else { return .failed(nil) }
+    switch reporter.classifyConditionError(error) {
+      case .alreadyReported:
+        return .failed(nil)
+      case .skip:
+        _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
+        return .failed(nil)
+      case .failure:
+        let decision = reporter.report(error, kind: .failure, at: self,
+                                       sourceLocation: sourceLocation ?? declarationLocation)
 
-    if kind == .skip {
-      _ = reporter.report(error, kind: .skip, at: self, sourceLocation: sourceLocation ?? declarationLocation)
-      return .failed(nil)
+        return .failed(decision == .propagate ? error : nil)
     }
-    let decision = reporter.report(error, kind: .failure, at: self,
-                                   sourceLocation: sourceLocation ?? declarationLocation)
-
-    return .failed(decision == .propagate ? error : nil)
   }
 
   @DeAsyncRD
@@ -416,17 +416,18 @@ extension ExampleNode {
     if let errors = error as? FixtureErrors {
       return outcomeOfFixtureErrors(errors, reporter)
     }
-    let kind = reporter.classify(error)
-    if kind == .alreadyReported {
-      return .failed(nil)
-    }
-    let decision = reporter.report(error, kind: kind, at: self)
+    switch reporter.classify(error) {
+      case .alreadyReported:
+        return .failed(nil)
+      case .skip:
+        _ = reporter.report(error, kind: .skip, at: self)
+        // The caller checks whether the reporter has asked to stop the run.
+        return .skipped
+      case .failure:
+        let decision = reporter.report(error, kind: .failure, at: self)
 
-    // The caller checks whether the reporter has asked to stop the run.
-    if kind == .skip {
-      return .skipped
+        return .failed(decision == .propagate ? error : nil)
     }
-    return .failed(decision == .propagate ? error : nil)
   }
 
   private func outcomeOfFixtureErrors(_ errors: FixtureErrors, _ reporter: any Reporter) -> Outcome {
